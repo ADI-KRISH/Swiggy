@@ -1,0 +1,26 @@
+{
+  "name": "swiggy-event-mode",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Event Mode: bulk meal planning for college event organisers (Swiggy Food for Thought 2.0 prototype)",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "npm test --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.3.0"
+  }
+}

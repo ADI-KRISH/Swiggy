@@ -1,0 +1,602 @@
+// Event Mode UI. All planning logic lives in @eventmode/engine; this file only reads the
+// form, keeps state and draws the four views.
+
+import {
+  RESTAURANTS,
+  RESCUE_PARTNERS,
+  PRESETS,
+  SLOT_DEFS,
+  DIETS,
+  ALLERGENS,
+  planEvent,
+  fmtTime,
+  toCSV,
+  slotMinutes,
+  simulateResponses,
+  aggregate,
+  slotLabel,
+} from '@eventmode/engine';
+
+{
+  const $ = id => document.getElementById(id);
+  const esc = v =>
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
+  const STORE = 'event-mode-v1';
+  const TABS = ['plan', 'responses', 'budget', 'event-day'];
+
+  const localDate = d =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysFromNow = n => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return localDate(d);
+  };
+
+  function fromPreset(key) {
+    const p = PRESETS[key];
+    return {
+      preset: key,
+      name: p.name,
+      type: p.type,
+      date: daysFromNow(5),
+      headcount: p.headcount,
+      turnoutPct: p.turnoutPct,
+      budget: p.budget,
+      slots: [...p.slots],
+      slotTimes: Object.fromEntries(SLOT_DEFS.map(s => [s.id, s.time])),
+      diet: { ...p.diet },
+      allergies: p.allergies.map(a => ({ ...a })),
+      club: p.club,
+      sponsor: p.sponsor,
+      rewardsPct: 0,
+      ecoOnly: p.ecoOnly,
+      excluded: [],
+      slotTurnout: null,
+    };
+  }
+  const fresh = () => ({
+    event: fromPreset('fest'),
+    responses: [],
+    confirmed: null,
+    clock: null,
+    lateSim: false,
+    pickup: false,
+    seed: 11,
+  });
+
+  let state;
+  let plan;
+  let accounts = '';
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch {
+      /* storage may be blocked */
+    }
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE));
+      return s && s.event ? s : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // ---------- toast and dialog ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      t.hidden = true;
+    }, 2600);
+  }
+  let dlgOk = null;
+  function dialog(title, bodyHtml, okLabel, onOk) {
+    $('dlg-title').textContent = title;
+    $('dlg-body').innerHTML = bodyHtml;
+    $('dlg-ok').textContent = okLabel || 'Confirm';
+    $('dlg-ok').hidden = !onOk;
+    $('dlg-cancel').textContent = onOk ? 'Cancel' : 'Close';
+    dlgOk = onOk;
+    $('dialog').hidden = false;
+    $(onOk ? 'dlg-ok' : 'dlg-cancel').focus();
+  }
+  const closeDialog = () => {
+    $('dialog').hidden = true;
+    dlgOk = null;
+  };
+
+  async function copyText(text, what) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`${what} copied`);
+    } catch {
+      dialog(
+        `Copy ${what.toLowerCase()}`,
+        `<p class="hint">Select all and copy.</p><textarea readonly style="width:100%;height:220px;font:13px monospace">${esc(text)}</textarea>`,
+      );
+    }
+  }
+  function download(name, text) {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    } catch {
+      copyText(text, 'Plan');
+    }
+  }
+
+  // ---------- form ----------
+  function fillForm() {
+    const e = state.event;
+    $('preset').innerHTML = Object.entries(PRESETS)
+      .map(([k, p]) => `<option value="${k}"${k === e.preset ? ' selected' : ''}>${esc(p.label)}</option>`)
+      .join('');
+    $('f-name').value = e.name;
+    $('f-date').value = e.date;
+    $('f-type').value = e.type;
+    $('f-headcount').value = e.headcount;
+    $('f-turnout').value = e.turnoutPct;
+    $('f-budget').value = e.budget;
+    $('f-club').value = e.club;
+    $('f-sponsor').value = e.sponsor;
+    $('f-rewards').value = e.rewardsPct;
+    $('f-eco').checked = e.ecoOnly;
+    $('f-slots').innerHTML = SLOT_DEFS.map(
+      s =>
+        `<label class="slot"><input type="checkbox" data-slot="${s.id}"${e.slots.includes(s.id) ? ' checked' : ''}><span>${esc(s.label)}</span><input type="time" data-time="${s.id}" value="${esc(e.slotTimes[s.id])}" aria-label="${esc(s.label)} time"></label>`,
+    ).join('');
+    $('f-diet').innerHTML = DIETS.map(
+      d =>
+        `<label>${esc(d.label)}<input type="number" min="0" max="100" data-diet="${d.id}" value="${e.diet[d.id] || 0}"></label>`,
+    ).join('');
+    $('al-name').innerHTML = ALLERGENS.map(a => `<option>${a}</option>`).join('');
+    drawAllergies();
+    dietHint();
+  }
+  function drawAllergies() {
+    const list = state.event.allergies;
+    $('f-allergies').innerHTML = list.length
+      ? list
+          .map(
+            (a, i) =>
+              `<span class="chip">${esc(a.allergen)}-free · ${a.count} ${a.count === 1 ? 'person' : 'people'}<button type="button" data-rm="${i}" aria-label="Remove ${esc(a.allergen)}">×</button></span>`,
+          )
+          .join('')
+      : '<p class="hint">No allergies added.</p>';
+  }
+  function dietHint() {
+    const sum = Object.values(state.event.diet).reduce((a, b) => a + Number(b || 0), 0);
+    $('diet-sum').textContent = sum === 100 ? 'Adds up to 100%.' : `Adds up to ${sum}%. The planner scales it to 100%.`;
+  }
+  const num = (id, min = 0) => Math.max(min, Number($(id).value) || 0);
+
+  function readForm(ev) {
+    const e = state.event;
+    const t = ev?.target;
+    e.name = $('f-name').value;
+    e.date = $('f-date').value;
+    e.type = $('f-type').value;
+    e.headcount = num('f-headcount', 1);
+    e.budget = num('f-budget');
+    e.club = num('f-club');
+    e.sponsor = num('f-sponsor');
+    e.rewardsPct = Math.min(30, num('f-rewards'));
+    e.ecoOnly = $('f-eco').checked;
+    const turnout = Math.min(100, num('f-turnout', 10));
+    if (t?.id === 'f-turnout') e.slotTurnout = null; // a manual turnout replaces RSVP figures
+    e.turnoutPct = turnout;
+    e.slots = SLOT_DEFS.filter(s => document.querySelector(`[data-slot="${s.id}"]`).checked).map(s => s.id);
+    for (const s of SLOT_DEFS) e.slotTimes[s.id] = document.querySelector(`[data-time="${s.id}"]`).value || s.time;
+    for (const d of DIETS)
+      e.diet[d.id] = Math.max(0, Number(document.querySelector(`[data-diet="${d.id}"]`).value) || 0);
+    dietHint();
+    changed();
+  }
+
+  function changed() {
+    if (state.confirmed) {
+      state.confirmed = null;
+      toast('Plan changed, so the confirmed orders were cleared');
+    }
+    render();
+  }
+
+  // ---------- views ----------
+  const kitchens = () => new Set(plan.orders.map(o => o.restaurantId)).size;
+  const attendees = () => Math.round((state.event.headcount * state.event.turnoutPct) / 100);
+
+  function viewPlan() {
+    const e = state.event,
+      t = plan.totals,
+      b = plan.budget;
+    if (!e.slots.length) return `<div class="card"><p class="lead">Pick at least one meal to plan.</p></div>`;
+    const warn = plan.warnings.length
+      ? `<div class="alert warn"><h3>Needs a look</h3><ul>${plan.warnings.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul></div>`
+      : '';
+    const risk = plan.risks.length
+      ? `<div class="alert"><h3>Kitchens that are sometimes late</h3><ul>${plan.risks.map(r => `<li>${esc(r.restaurant)} (${esc(slotLabel(r.slot))}) delivers on time ${Math.round(r.onTimeRate * 100)}% of the time. ${r.backup ? `Backup ready: ${esc(r.backup)}.` : 'No backup with spare capacity.'}</li>`).join('')}</ul></div>`
+      : '';
+    const excluded = e.excluded.length
+      ? `<div class="alert"><h3>Left out by you</h3>${e.excluded.map(id => `<span class="chip">${esc(RESTAURANTS.find(r => r.id === id)?.name)}<button type="button" data-include="${id}" aria-label="Bring back">↺</button></span>`).join('')}</div>`
+      : '';
+    const cards = plan.demand
+      .map(d => {
+        const orders = plan.orders.filter(o => o.slot === d.slot);
+        return `<article class="card slotcard"><h3>${esc(slotLabel(d.slot))} <small>${fmtTime(slotMinutes(d.slot, e.slotTimes))} · ${d.expected} expected + ${d.buffer} spare</small></h3>
+        ${
+          orders.length
+            ? orders
+                .map(o => {
+                  const r = RESTAURANTS.find(x => x.id === o.restaurantId);
+                  return `<div class="order"><div class="order-head"><strong>${esc(r.name)}</strong><span class="num">${inr(o.total)}</span></div>
+            <div class="meta">${esc(r.area)} · ${r.distanceKm} km · ★ ${r.rating} · on time ${Math.round(r.onTimeRate * 100)}%${r.ecoPackaging ? ' · eco packaging' : ''}</div>
+            <ul class="items">${o.items.map(i => `<li><span>${esc(i.package)}<span class="badge ${i.diet}">${esc(dietLabel(i.diet))}</span>${i.allergyGroup ? `<span class="badge">${esc(i.allergyGroup)}-free</span>` : ''}${i.servedAs ? `<span class="badge alt">served ${esc(dietLabel(i.servedAs).toLowerCase())}</span>` : ''}</span><span class="num">${i.qty} × ${inr(i.unitPrice)}</span></li>`).join('')}</ul>
+            <div class="order-head meta" style="margin-top:8px"><span>${o.discountPct ? `Bulk discount ${o.discountPct}% −${inr(o.discount)} · ` : ''}${o.rewards ? `Rewards −${inr(o.rewards)} · ` : ''}Delivery ${inr(o.delivery)} (${o.batches} ${o.batches > 1 ? 'trips' : 'trip'}) · GST ${inr(o.gst)}</span>
+            <button type="button" class="btn ghost small" data-exclude="${r.id}">Leave out this kitchen</button></div></div>`;
+                })
+                .join('')
+            : '<p class="empty">No kitchen could take this meal.</p>'
+        }</article>`;
+      })
+      .join('');
+    const status = state.confirmed
+      ? `<div class="alert okay"><h3>Orders confirmed (simulated)</h3><p>${state.confirmed.ids.length} orders, ${esc(state.confirmed.ids.join(', '))}. Track them on the Event day tab.</p></div>`
+      : '';
+    return `<div><p class="lead"><em>${t.meals.toLocaleString('en-IN')}</em> meals from ${kitchens()} kitchens for ${esc(e.name || 'your event')}</p>
+        <p class="hint" style="font-size:16px">${inr(t.total)} all in, or ${inr(b.perHead)} a head. ${b.overBy ? `That is ${inr(b.overBy)} over your budget.` : `That is ${inr(b.underBy)} under your budget.`}</p></div>
+      <div class="kpis">
+        <div class="kpi"><b>${t.meals.toLocaleString('en-IN')}</b><span>meals planned</span></div>
+        <div class="kpi"><b>${kitchens()}</b><span>kitchens</span></div>
+        <div class="kpi"><b>${inr(t.total)}</b><span>total with GST</span></div>
+        <div class="kpi"><b>${inr(t.discount + t.rewards)}</b><span>saved by ordering in bulk</span></div>
+      </div>
+      ${status}${warn}${risk}${excluded}${cards}
+      <div class="actions">
+        <button type="button" class="btn" id="confirm"${state.confirmed || !plan.orders.length ? ' disabled' : ''}>Confirm all orders (simulated)</button>
+        <button type="button" class="btn ghost" id="copy-csv">Copy plan as CSV</button>
+        <button type="button" class="btn ghost" id="dl-csv">Download CSV</button>
+      </div>`;
+  }
+
+  function bars(rows, max) {
+    return `<div class="bars">${rows.map(r => `<div class="bar"><span>${esc(r.label)}</span><div class="track"><div class="fill ${r.cls || ''}" style="width:${max ? Math.min(100, (r.value / max) * 100).toFixed(1) : 0}%"></div></div><span class="num">${r.text ?? r.value}</span></div>`).join('')}</div>`;
+  }
+
+  function viewResponses() {
+    const e = state.event;
+    const agg = aggregate(state.responses, e.slots);
+    const phone = `<form class="phone" id="rsvp-form"><h4>${esc(e.name || 'Event')}: food RSVP</h4><p class="hint">What attendees see when they open the RSVP link. Three questions, under a minute.</p>
+      <label>Your name <input type="text" id="r-name" placeholder="Name"></label>
+      <div><b style="font-size:14px">What do you eat?</b><div class="radios">${DIETS.map((d, i) => `<label><input type="radio" name="r-diet" value="${d.id}"${i === 0 ? ' checked' : ''}>${esc(d.label)}</label>`).join('')}</div></div>
+      <div><b style="font-size:14px">Any allergies?</b><div class="radios">${['peanut', 'gluten', 'dairy', 'egg'].map(a => `<label><input type="checkbox" name="r-al" value="${a}">${a}</label>`).join('')}</div></div>
+      <div><b style="font-size:14px">Which meals will you be at?</b><div class="radios">${e.slots.map(s => `<label><input type="checkbox" name="r-slot" value="${s}" checked>${esc(slotLabel(s))}</label>`).join('')}</div></div>
+      <button class="btn" type="submit" style="width:100%">Send my answers</button></form>`;
+    const stats = agg
+      ? `<div class="card"><h3 style="margin-bottom:10px">${agg.responses} answers so far</h3>
+        <p class="hint">Food preferences</p>${bars(
+          DIETS.map(d => ({ label: d.label, value: agg.diet[d.id], text: agg.diet[d.id] + '%' })),
+          100,
+        )}
+        <p class="hint" style="margin-top:12px">Will attend</p>${bars(
+          e.slots.map(s => ({
+            label: slotLabel(s),
+            value: agg.slotTurnout[s],
+            text: agg.slotTurnout[s] + '%',
+            cls: 'dark',
+          })),
+          100,
+        )}
+        <p class="hint" style="margin-top:12px">Allergies: ${agg.allergies.length ? agg.allergies.map(a => `${esc(a.allergen)} ${a.count}`).join(', ') : 'none reported'}</p>
+        <div class="actions" style="margin-top:12px"><button type="button" class="btn" id="apply-rsvp">Use these answers in the plan</button></div>
+        <p class="hint">Turnout per meal and the diet mix come straight from the answers. Allergy counts are scaled up from ${agg.responses} answers to ${e.headcount} invited.</p></div>`
+      : `<div class="card"><h3>No answers yet</h3><p class="hint">Send the RSVP link to attendees, or simulate answers to see how the plan reacts.</p></div>`;
+    const recent = state.responses.slice(-10).reverse();
+    const table = recent.length
+      ? `<div class="card"><h3 style="margin-bottom:8px">Latest answers</h3><table class="stack"><thead><tr><th>Name</th><th>Food</th><th>Allergies</th><th>Meals</th></tr></thead><tbody>${recent
+          .map(
+            r =>
+              `<tr><td>${esc(r.name)}${r.simulated ? ' <span class="badge">sample</span>' : ''}</td><td>${esc(dietLabel(r.diet))}</td><td>${esc(r.allergies.join(', ') || '–')}</td><td>${esc(
+                e.slots
+                  .filter(s => r.attend?.[s])
+                  .map(slotLabel)
+                  .join(', ') || '–',
+              )}</td></tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '';
+    return `<p class="lead">Ask attendees, don't guess</p>
+      <div class="card actions"><span>RSVP link to share:</span><code>eventmode.example/r/${esc(
+        (e.name || 'event')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 30),
+      )}</code>
+        <button type="button" class="btn dark small" id="sim">Simulate 50 answers</button>
+        <button type="button" class="btn ghost small" id="clear-rsvp"${state.responses.length ? '' : ' disabled'}>Clear answers</button></div>
+      <div class="grid2">${phone}<div class="view">${stats}</div></div>${table}`;
+  }
+
+  function viewBudget() {
+    const t = plan.totals,
+      b = plan.budget,
+      e = state.event;
+    const max = Math.max(b.budget, b.total, 1);
+    const fromAttendees = b.perAttendee * attendees();
+    const perSlot = plan.demand.map(d => {
+      const cost = plan.orders.filter(o => o.slot === d.slot).reduce((s, o) => s + o.total, 0);
+      return {
+        label: slotLabel(d.slot),
+        value: d.planned ? cost / d.planned : 0,
+        text: inr(d.planned ? cost / d.planned : 0),
+      };
+    });
+    accounts = [
+      `Food order summary: ${e.name} (${e.date})`,
+      ...plan.orders.map(
+        o =>
+          `${slotLabel(o.slot)} · ${o.restaurant}: ${o.qty} meals, food ${inr(o.food)}, discount ${inr(o.discount + o.rewards)}, delivery ${inr(o.delivery)}, GST ${inr(o.gst)}, total ${inr(o.total)}`,
+      ),
+      `Grand total ${inr(t.total)} (GST ${inr(t.gst)})`,
+      `Paid by: club ${inr(b.club)}, sponsor ${inr(b.sponsor)}, attendees ${inr(fromAttendees)}`,
+    ].join('\n');
+    return `<p class="lead">${b.overBy ? `<em>${inr(b.overBy)}</em> over budget` : `<em>${inr(b.underBy)}</em> under budget`}</p>
+      <div class="card">${bars(
+        [
+          { label: 'Your budget', value: b.budget, text: inr(b.budget), cls: 'dark' },
+          { label: 'This plan', value: b.total, text: inr(b.total) },
+        ],
+        max,
+      )}</div>
+      <div class="grid2">
+        <div class="card"><h3 style="margin-bottom:8px">Where the money goes</h3><table><tbody>
+          <tr><td>Food</td><td class="num">${inr(t.food)}</td></tr>
+          <tr><td>Bulk discounts</td><td class="num">−${inr(t.discount)}</td></tr>
+          ${t.rewards ? `<tr><td>Campus rewards (assumed)</td><td class="num">−${inr(t.rewards)}</td></tr>` : ''}
+          <tr><td>Delivery</td><td class="num">${inr(t.delivery)}</td></tr>
+          <tr><td>GST (5%)</td><td class="num">${inr(t.gst)}</td></tr>
+          <tr><th>Total</th><th class="num">${inr(t.total)}</th></tr></tbody></table></div>
+        <div class="card"><h3 style="margin-bottom:8px">Who pays</h3>${bars(
+          [
+            { label: 'Club fund', value: Math.min(b.club, b.total), text: inr(b.club), cls: 'dark' },
+            { label: 'Sponsor', value: Math.min(b.sponsor, b.total), text: inr(b.sponsor), cls: 'dark' },
+            { label: 'Attendees', value: fromAttendees, text: inr(fromAttendees) },
+          ],
+          Math.max(b.total, 1),
+        )}
+          <p style="margin:12px 0 0">${b.perAttendee ? `Each attendee chips in <b>${inr(b.perAttendee)}</b> to cover the rest.` : `Club and sponsor money covers it, with <b>${inr(b.fundsLeft)}</b> left over.`}</p></div>
+      </div>
+      <div class="card"><h3 style="margin-bottom:8px">Cost per meal, by slot</h3>${bars(perSlot, Math.max(...perSlot.map(p => p.value), 1))}</div>
+      <div class="card"><h3 style="margin-bottom:8px">Ways to spend less</h3>${plan.savings.length ? `<ul>${plan.savings.map(s => `<li>${esc(slotLabel(s.slot))}: swap ${s.qty} × ${esc(s.from)} for ${esc(s.to)} (${inr(s.price)} each) and save <b>${inr(s.save)}</b>.</li>`).join('')}</ul>` : '<p class="empty">This plan already uses the cheapest packages that fit.</p>'}</div>
+      <div class="card actions"><span>Summary for the college accounts office, ready for reimbursement.</span><button type="button" class="btn ghost" id="copy-acc">Copy summary</button></div>`;
+  }
+
+  function viewDay() {
+    const s = plan.schedule;
+    if (!s.length) return `<div class="card"><p class="lead">Nothing to deliver yet.</p></div>`;
+    const lo = Math.floor((Math.min(...s.map(x => x.dispatch)) - 30) / 5) * 5;
+    const hi = Math.ceil((Math.max(...s.map(x => x.serve)) + 30) / 5) * 5;
+    if (state.clock == null || state.clock < lo || state.clock > hi) state.clock = lo;
+    const now = state.clock;
+    const rows = s.map(x => {
+      const delay = state.lateSim && x.atRisk ? 18 : 0;
+      const arrive = x.arrive + delay,
+        dispatch = x.dispatch + delay;
+      let label,
+        cls = '',
+        pct = 0;
+      if (now < dispatch - 40) label = 'Not started';
+      else if (now < dispatch) {
+        label = 'Being cooked';
+        pct = 10;
+      } else if (now < arrive) {
+        label = 'On the way';
+        cls = 'road';
+        pct = 10 + (90 * (now - dispatch)) / Math.max(1, arrive - dispatch);
+      } else {
+        label = arrive > x.serve - 5 ? 'Arrived late' : 'Delivered';
+        cls = arrive > x.serve - 5 ? 'late' : 'done';
+        pct = 100;
+      }
+      return { x, label, cls, pct, arrive, late: arrive > x.serve - 5 };
+    });
+    const late = rows.filter(r => r.late);
+    const lateAlert = late.length
+      ? `<div class="alert warn"><h3>${late.length} ${late.length > 1 ? 'deliveries are' : 'delivery is'} running late</h3><ul>${[
+          ...new Set(late.map(r => `${r.x.restaurant}|${r.x.slot}`)),
+        ]
+          .map(k => {
+            const [name, slot] = k.split('|');
+            const rk = plan.risks.find(r => r.restaurant === name && r.slot === slot);
+            return `<li>${esc(name)} for ${esc(slotLabel(slot))}. ${rk?.backup ? `Backup: ${esc(rk.backup)}.` : 'Event Mode support would step in.'}</li>`;
+          })
+          .join('')}</ul></div>`
+      : '';
+    const sp = plan.surplus;
+    return `<p class="lead">${state.confirmed ? 'Live delivery tracker' : 'Delivery plan'} <span class="hint" style="font-size:15px;font-weight:500">${state.confirmed ? '(simulated)' : '· confirm orders on the Meal plan tab to go live'}</span></p>
+      <div class="card clock"><label for="clock">Move the clock through the event day</label><b>${fmtTime(now)}</b>
+        <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
+        <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${state.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
+      ${lateAlert}
+      <div class="card">${rows
+        .map(
+          r => `<div class="trip"><div><strong>${esc(r.x.restaurant)}</strong> <span class="meta">· ${esc(slotLabel(r.x.slot))} · trip ${r.x.batch} of ${r.x.batches} · ${r.x.meals} meals</span>
+        <div class="meta">Leaves ${fmtTime(r.x.dispatch)} · arrives ${fmtTime(r.arrive)} · serving ${fmtTime(r.x.serve)}</div>
+        <div class="track"><div class="fill" style="width:${r.pct.toFixed(0)}%"></div></div></div><div class="status ${r.cls}">${r.label}</div></div>`,
+        )
+        .join('')}</div>
+      <div class="card"><h3 style="margin-bottom:6px">Leftover food</h3><p>The plan keeps <b>${sp.meals}</b> spare meals (about ${sp.kg} kg) so nobody goes hungry. ${sp.partner ? `If they are not eaten, ${esc(sp.partner.name)} can collect them.` : 'No food rescue partner takes this few meals.'}</p>
+        ${sp.partner ? `<button type="button" class="btn ghost" id="pickup"${state.pickup ? ' disabled' : ''}>${state.pickup ? 'Pickup requested (simulated)' : 'Request a pickup after the event'}</button>` : ''}</div>`;
+  }
+
+  function render() {
+    plan = planEvent(state.event, RESTAURANTS, RESCUE_PARTNERS, new Date());
+    const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
+    document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === tab)));
+    $('view').innerHTML = { plan: viewPlan, responses: viewResponses, budget: viewBudget, 'event-day': viewDay }[tab]();
+    save();
+    window.claude?.hot?.snapshot?.(() => state);
+  }
+
+  // ---------- events ----------
+  function bind() {
+    $('event-form').addEventListener('input', readForm);
+    $('event-form').addEventListener('submit', ev => ev.preventDefault());
+    $('preset').addEventListener('change', ev => {
+      state = { ...fresh(), event: fromPreset(ev.target.value) };
+      fillForm();
+      render();
+      toast(`Loaded ${PRESETS[ev.target.value].label}`);
+    });
+    $('al-add').addEventListener('click', () => {
+      const allergen = $('al-name').value,
+        count = Math.max(1, Number($('al-count').value) || 1);
+      const found = state.event.allergies.find(a => a.allergen === allergen);
+      if (found) found.count = count;
+      else state.event.allergies.push({ allergen, count });
+      drawAllergies();
+      changed();
+    });
+    $('f-allergies').addEventListener('click', ev => {
+      const i = ev.target.closest('[data-rm]')?.dataset.rm;
+      if (i == null) return;
+      state.event.allergies.splice(Number(i), 1);
+      drawAllergies();
+      changed();
+    });
+    addEventListener('hashchange', render);
+    $('dlg-cancel').addEventListener('click', closeDialog);
+    $('dlg-ok').addEventListener('click', () => {
+      const f = dlgOk;
+      closeDialog();
+      f?.();
+    });
+    addEventListener('keydown', ev => {
+      if (ev.key === 'Escape' && !$('dialog').hidden) closeDialog();
+    });
+
+    $('view').addEventListener('click', ev => {
+      const el = ev.target.closest('button,[data-exclude],[data-include]');
+      if (!el) return;
+      const e = state.event;
+      if (el.dataset.exclude) {
+        e.excluded.push(el.dataset.exclude);
+        changed();
+        toast('Kitchen left out. The plan moved its meals elsewhere.');
+        return;
+      }
+      if (el.dataset.include) {
+        e.excluded = e.excluded.filter(x => x !== el.dataset.include);
+        changed();
+        return;
+      }
+      switch (el.id) {
+        case 'confirm': {
+          const t = plan.totals;
+          dialog(
+            'Confirm all orders?',
+            `<p>${plan.orders.length} orders to ${kitchens()} kitchens, ${t.meals.toLocaleString('en-IN')} meals, ${inr(t.total)} in total.</p><p class="hint">This is a prototype: nothing is ordered and no money moves.</p>`,
+            'Confirm orders',
+            () => {
+              const code = Math.abs([...e.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))
+                .toString(36)
+                .slice(0, 4)
+                .toUpperCase();
+              state.confirmed = { at: Date.now(), ids: plan.orders.map((_, i) => `EM-${code}-${i + 1}`) };
+              location.hash = 'event-day';
+              render();
+              toast('Orders confirmed (simulated)');
+            },
+          );
+          break;
+        }
+        case 'copy-csv':
+          copyText(toCSV(plan), 'Plan');
+          break;
+        case 'dl-csv':
+          download(`${(e.name || 'event').replace(/[^\w]+/g, '-')}-meal-plan.csv`, toCSV(plan));
+          break;
+        case 'sim':
+          state.responses.push(...simulateResponses(50, e.slots, state.seed++));
+          render();
+          toast('50 sample answers added');
+          break;
+        case 'clear-rsvp':
+          state.responses = [];
+          render();
+          break;
+        case 'apply-rsvp': {
+          const agg = aggregate(state.responses, e.slots);
+          const scale = Math.max(1, e.headcount / agg.responses);
+          e.diet = agg.diet;
+          e.slotTurnout = agg.slotTurnout;
+          e.turnoutPct = Math.round(
+            Object.values(agg.slotTurnout).reduce((a, b) => a + b, 0) / Math.max(1, e.slots.length),
+          );
+          e.allergies = agg.allergies.map(a => ({ ...a, count: Math.round(a.count * scale) }));
+          fillForm();
+          changed();
+          toast('Plan updated from attendee answers');
+          break;
+        }
+        case 'copy-acc':
+          copyText(accounts, 'Summary');
+          break;
+        case 'pickup':
+          state.pickup = true;
+          render();
+          toast('Pickup requested (simulated)');
+          break;
+      }
+    });
+    $('view').addEventListener('input', ev => {
+      if (ev.target.id === 'clock') {
+        state.clock = Number(ev.target.value);
+        render();
+      }
+      if (ev.target.id === 'late-sim') {
+        state.lateSim = ev.target.checked;
+        render();
+      }
+    });
+    $('view').addEventListener('submit', ev => {
+      if (ev.target.id !== 'rsvp-form') return;
+      ev.preventDefault();
+      const f = ev.target;
+      const pick = name => [...f.querySelectorAll(`[name="${name}"]:checked`)].map(i => i.value);
+      state.responses.push({
+        id: `me-${Date.now()}`,
+        name: f.querySelector('#r-name').value.trim() || 'Guest',
+        diet: pick('r-diet')[0] || 'veg',
+        allergies: pick('r-al'),
+        attend: Object.fromEntries(state.event.slots.map(s => [s, pick('r-slot').includes(s)])),
+      });
+      render();
+      toast('Answer recorded');
+    });
+  }
+
+  function start(saved) {
+    state = saved && saved.event ? saved : load() || fresh();
+    fillForm();
+    bind();
+    render();
+  }
+  const hot = window.claude?.hot;
+  if (hot?.ready) hot.ready(d => start(d && d.event ? d : null));
+  else start(null);
+}
