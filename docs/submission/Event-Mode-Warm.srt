@@ -1,0 +1,31 @@
+1
+00:00:00,150 --> 00:00:03,770
+A hundred and fifty students sign up for a hackathon.
+
+2
+00:00:03,970 --> 00:00:07,040
+But how many are staying for breakfast?
+
+3
+00:00:07,240 --> 00:00:11,410
+With Event Mode, your club can plan every meal.
+
+4
+00:00:11,610 --> 00:00:15,790
+Just share a link, and everyone picks when they'll eat.
+
+5
+00:00:15,990 --> 00:00:20,700
+The plan? 152 lunches, but only 101 breakfasts.
+
+6
+00:00:20,900 --> 00:00:25,060
+Check your budget, then split the order across four kitchens.
+
+7
+00:00:25,260 --> 00:00:28,880
+At lunch, just scan the pass. That's it.
+
+8
+00:00:29,080 --> 00:00:33,780
+Event Mode. Big ideas. Full plates.

@@ -18,6 +18,11 @@ The planner checks package and kitchen constraints. Kitchens must independently 
 
 **What would make this unprofitable?** At ₹3,000 extra cost per event, the fee must exceed 4.95% of ₹60,587. At an assumed 8%, estimated contribution is ₹1,847 before fixed costs. At 4%, the estimated loss is ₹577. Measure support hours, incremental rider cost, refunds and partner willingness before expanding.
 
+## Videos
+
+- **Event-Mode-Warm.mp4** is the 34-second launch ad. It introduces the problem, meal estimates and QR pickup with AI-generated English narration and embedded captions. Event-Mode-Warm.srt provides separate captions.
+- **Event-Mode.mp4** is the full prototype walkthrough. Use Event-Mode.srt for captions.
+
 ## Private submission checklist
 
 1. Complete the campus test in Validation.md. Add the observed result and the decision it changed to slide 2, replacing the pending-validation note. Keep the deck at five slides.
