@@ -49,7 +49,8 @@ function form(info) {
     };
     f.querySelector('button').disabled = true;
     try {
-      await api.post(`/api/rsvp/${encodeURIComponent(token)}`, body);
+      const { ticket } = await api.post(`/api/rsvp/${encodeURIComponent(token)}/join`, body);
+      location.replace('/portal.html#guest/' + ticket);
       show(
         `<p class="thanks">Thanks, ${esc(body.name)}! Your answers are in. The organiser will plan the food around them.</p>`,
       );

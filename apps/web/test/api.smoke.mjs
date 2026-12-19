@@ -183,6 +183,20 @@ try {
   await eventually(async () => (await server(`/api/events/${eventId}/surplus`)).pickup, 'pickup requested');
   ok(true, 'a surplus pickup is booked');
 
+  go('portals');
+  await eventually(() => $('point'), 'organiser pickup form');
+  ok($('hub').textContent.includes('Create kitchen link'), 'partner invitations available for confirmed orders');
+  go('events');
+  await eventually(() => $('new-event'), 'event dashboard');
+  const original = window.document.querySelector('[data-event]').dataset.event;
+  $('template').value = 'seminar';
+  fire($('new-event'), 'submit');
+  await eventually(() => $('f-type').value === 'Seminar' && /meals from/.test(view()), 'new event opens');
+  go('events');
+  await eventually(() => window.document.querySelectorAll('[data-event]').length === 2, 'both events saved');
+  click(window.document.querySelector(`[data-event="${original}"]`));
+  await eventually(() => $('f-headcount').value === '400' && /meals from/.test(view()), 'return to first event');
+  ok(true, 'event switching preserves the original plan');
   // sign out returns to the offline demo
   click($('signout-btn'));
   await eventually(() => /Offline demo/.test($('mode-badge').textContent), 'signed out');

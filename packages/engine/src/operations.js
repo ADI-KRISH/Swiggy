@@ -35,6 +35,7 @@ export function operate(data, event, a) {
     if (a.type === 'collect') {
       const id = Object.keys(data.passes).find(key => data.passes[key] === a.code);
       if (!id || Number(id) > event.headcount) throw Error('Unknown pass for this event');
+      if (data.guestMeals?.[id] && !data.guestMeals[id][a.slot]) throw Error('This guest did not reserve this meal');
       if (meal.served.includes(id)) throw Error('Already collected for this meal');
       meal.served.push(id);
     } else if (a.type === 'arrivals' && valid(a.qty)) meal.arrivals = a.qty;

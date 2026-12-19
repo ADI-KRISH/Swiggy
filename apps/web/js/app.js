@@ -16,6 +16,7 @@ import {
   aggregate,
   slotLabel,
 } from '@eventmode/engine';
+import { hub } from './hub.js';
 import { desk } from './desk.js';
 import { interpret } from './copilot.js';
 import { api, apiBase, ApiError, detect } from './api.js';
@@ -31,9 +32,25 @@ import { api, apiBase, ApiError, detect } from './api.js';
   const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
   const STORE = 'event-mode-v1';
   const tools = ['command', 'passes', 'supplies'];
-  const TABS = ['plan', 'responses', 'budget', 'event-day', ...tools];
+  const TABS = ['plan', 'responses', 'budget', 'event-day', 'events', 'portals', ...tools];
   const displayDesk = desk({ dialog, toast, save, esc, loadResponses });
   let refreshDesk;
+  const displayHub = hub({
+    flushSync,
+    copyText,
+    fail,
+    runDemo,
+    open: async id => {
+      try {
+        await flushSync();
+        const event = await api.get('/api/events/' + id);
+        location.hash = 'plan';
+        await loadEvent(event);
+      } catch (err) {
+        fail(err);
+      }
+    },
+  });
 
   const localDate = d =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -741,7 +758,12 @@ import { api, apiBase, ApiError, detect } from './api.js';
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) throw err;
     }
-    if (!serverPlan || serverPlan.stale) serverPlan = await api.post(`/api/events/${ev.id}/plan`);
+    if (
+      !serverPlan ||
+      serverPlan.stale ||
+      (ev.status === 'planned' && serverPlan.plan.totals.meals === 0 && ev.slots.length)
+    )
+      serverPlan = await api.post(`/api/events/${ev.id}/plan`);
     const [orders, surplus] = await Promise.all([
       api.get(`/api/events/${ev.id}/orders`),
       api.get(`/api/events/${ev.id}/surplus`),
@@ -880,11 +902,15 @@ import { api, apiBase, ApiError, detect } from './api.js';
     ]
       .filter(Boolean)
       .join('   /   ');
-    const tool = tools.includes(tab);
+    const workspace = displayHub(tab, state, rsvpLink);
+    $('banner').hidden = tab === 'events';
+    document.querySelector('.tabs').hidden = tab === 'events';
+    document.querySelector('.my-events').setAttribute('aria-current', tab === 'events' ? 'page' : 'false');
+    const tool = tools.includes(tab) || workspace;
     document.querySelector('main').hidden = tool;
     $('event-form').hidden = $('edit-event').hidden = tab !== 'plan';
     document.querySelector('main').classList.toggle('wide', tab !== 'plan');
-    refreshDesk = displayDesk(state, plan, tracking, tool || tab === 'budget' ? tab : null);
+    refreshDesk = displayDesk(state, plan, tracking, tools.includes(tab) || tab === 'budget' ? tab : null);
     $('view').innerHTML = tool
       ? ''
       : { plan: viewPlan, responses: viewResponses, budget: viewBudget, 'event-day': viewDay }[tab]();
@@ -974,6 +1000,9 @@ import { api, apiBase, ApiError, detect } from './api.js';
       changed();
     });
     addEventListener('hashchange', async () => {
+      const panel = document.querySelector('main');
+      panel.classList.remove('arrive');
+      window.requestAnimationFrame(() => panel.classList.add('arrive'));
       render();
       if (mode === 'api' && activeTab() === 'budget') {
         try {
@@ -1086,13 +1115,19 @@ import { api, apiBase, ApiError, detect } from './api.js';
           break;
         case 'clear-rsvp':
           if (mode === 'api') {
-            api
-              .del(`/api/events/${e.id}/responses`)
-              .then(() => {
-                state.responses = [];
-                render();
-              })
-              .catch(fail);
+            dialog(
+              'Clear answers?',
+              '<p>This removes RSVPs and their personal passes and collection records.</p>',
+              'Clear answers',
+              () =>
+                api
+                  .del(`/api/events/${e.id}/responses`)
+                  .then(() => {
+                    state.responses = [];
+                    render();
+                  })
+                  .catch(fail),
+            );
             break;
           }
           state.responses = [];

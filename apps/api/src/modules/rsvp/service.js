@@ -52,18 +52,18 @@ export async function publicForm({ sql, now }, token) {
   };
 }
 
-export async function submitAnswer({ sql, now }, token, answer) {
+export async function submitAnswer({ sql, now }, token, answer, withResponse = false) {
   const e = await openLink(sql, token, now());
   if (!['draft', 'planned'].includes(e.status))
     throw conflict('Food orders for this event are already confirmed, so answers are closed');
   for (const s of Object.keys(answer.attend))
     if (!e.slots.includes(s)) throw invalid(`attend: ${s} is not a meal at this event`);
   if ((await repo.countResponses(sql, e.id)) >= MAX_RESPONSES) throw conflict('This event is not taking more answers');
-  await repo.insertResponse(sql, e.id, {
+  const response = await repo.insertResponse(sql, e.id, {
     ...answer,
     attend: Object.fromEntries(e.slots.map(s => [s, answer.attend[s] === true])),
   });
-  return { ok: true };
+  return withResponse ? response : { ok: true };
 }
 
 const encode = c => Buffer.from(`${c.at}|${c.id}`).toString('base64url');
@@ -104,7 +104,21 @@ export async function simulate({ sql }, organiserId, eventId, { count, seed }) {
 
 export async function clear({ sql }, organiserId, eventId) {
   await getOwned(sql, eventId, organiserId);
-  await repo.clearResponses(sql, eventId);
+  await sql.begin(async tx => {
+    await getOwned(tx, eventId, organiserId, { lock: true });
+    const [row] = await tx`select data from event_operations where event_id=${eventId}`;
+    if (row?.data.guestMeals) {
+      const data = row.data;
+      for (const id of Object.keys(data.guestMeals)) {
+        delete data.passes[id];
+        for (const meal of Object.values(data.meals)) meal.served = meal.served.filter(n => n !== id);
+      }
+      delete data.guestMeals;
+      data.revision++;
+      await tx`update event_operations set data=${tx.json(data)} where event_id=${eventId}`;
+    }
+    await repo.clearResponses(tx, eventId);
+  });
 }
 
 export async function apply({ sql }, organiserId, eventId) {
