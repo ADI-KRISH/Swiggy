@@ -153,6 +153,10 @@ import { api, apiBase, ApiError, detect } from './api.js';
   }
   const closeDialog = () => {
     $('dialog').hidden = true;
+    if ($('auth-form')) {
+      $('dlg-body').replaceChildren();
+      $('signin-btn').focus();
+    }
     dlgOk = null;
   };
 
@@ -820,27 +824,76 @@ import { api, apiBase, ApiError, detect } from './api.js';
 
   function signInDialog() {
     dialog(
-      'Sign in to save your events',
-      `<label>Email <input id="au-email" type="email" autocomplete="username"></label>
-       <label>Password <input id="au-pass" type="password" autocomplete="current-password" placeholder="8 characters or more"></label>
-       <label class="check"><input id="au-new" type="checkbox"> Create a new account</label>
-       <label id="au-name-row" hidden>Your name <input id="au-name" type="text" maxlength="60"></label>`,
-      'Continue',
+      'Welcome back',
+      `<form id="auth-form">
+        <p>Save your events and access them on any device.</p>
+        <div class="auth-modes">
+          <button type="button" id="au-login" aria-pressed="true">Sign in</button>
+          <button type="button" id="au-new" aria-pressed="false">Create account</button>
+        </div>
+        <label id="au-name-row" hidden>Name (optional)<input id="au-name" autocomplete="name" maxlength="60"></label>
+        <label>Email address<input id="au-email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+        <label for="au-pass">Password</label>
+        <div class="auth-password">
+          <input id="au-pass" type="password" autocomplete="current-password" required>
+          <button type="button" id="au-show" aria-controls="au-pass">Show</button>
+        </div>
+        <div id="au-error" role="alert"></div>
+        <button type="submit" hidden></button>
+      </form>`,
+      'Sign in',
       async () => {
+        const form = $('auth-form');
+        if (form.inert || !form.reportValidity()) return;
+        form.inert = true;
+        $('au-error').textContent = '';
         const email = $('au-email').value.trim();
         const password = $('au-pass').value;
-        const creating = $('au-new').checked;
+        const creating = !$('au-name-row').hidden;
+        $('dlg-ok').textContent = creating ? 'Creating account...' : 'Signing in...';
         try {
           const body = creating
             ? { email, password, name: $('au-name').value.trim() || email.split('@')[0] }
             : { email, password };
           const { organiser } = await api.post(creating ? '/api/auth/signup' : '/api/auth/login', body);
+          if (form.isConnected) closeDialog();
           await enterApi(organiser);
         } catch (err) {
-          fail(err);
+          if (!form.isConnected) return fail(err);
+          form.inert = false;
+          $('dlg-ok').textContent = creating ? 'Create account' : 'Sign in';
+          $('au-error').textContent = err.message || 'Please try again.';
         }
       },
     );
+    const mark = document.querySelector('.brand svg').cloneNode(true);
+    const heading = document.createElement('span');
+    heading.textContent = $('dlg-title').textContent;
+    $('dlg-title').replaceChildren(mark, heading);
+    const pass = $('au-pass');
+    function setMode(signup) {
+      $('au-login').setAttribute('aria-pressed', String(!signup));
+      $('au-new').setAttribute('aria-pressed', String(signup));
+      $('au-name-row').hidden = !signup;
+      pass.autocomplete = signup ? 'new-password' : 'current-password';
+      pass.minLength = signup ? 8 : 1;
+      pass.placeholder = signup ? 'At least 8 characters' : '';
+      $('au-error').textContent = '';
+      heading.textContent = signup ? 'Join Event Mode' : 'Welcome back';
+      $('dlg-ok').textContent = signup ? 'Create account' : 'Sign in';
+    }
+    $('au-login').onclick = () => setMode(false);
+    $('au-new').onclick = () => setMode(true);
+    $('au-show').onclick = ev => {
+      const show = pass.type === 'password';
+      pass.type = show ? 'text' : 'password';
+      ev.currentTarget.textContent = show ? 'Hide' : 'Show';
+    };
+    $('auth-form').onsubmit = ev => {
+      ev.preventDefault();
+      $('dlg-ok').click();
+    };
+    $('au-email').focus();
   }
 
   async function runDemo() {
@@ -980,9 +1033,6 @@ import { api, apiBase, ApiError, detect } from './api.js';
       leaveApi();
       toast('Signed out. Back to the offline demo.');
     });
-    $('dlg-body').addEventListener('change', ev => {
-      if (ev.target.id === 'au-new') $('au-name-row').hidden = !ev.target.checked;
-    });
     $('al-add').addEventListener('click', () => {
       const allergen = $('al-name').value,
         count = Math.max(1, Number($('al-count').value) || 1);
@@ -1016,6 +1066,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
     });
     $('dlg-cancel').addEventListener('click', closeDialog);
     $('dlg-ok').addEventListener('click', () => {
+      if ($('auth-form')) return dlgOk?.();
       const f = dlgOk;
       closeDialog();
       f?.();

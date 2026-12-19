@@ -68,3 +68,30 @@ progress{margin-left:auto;width:60%;accent-color:var(--brand)}
 #edit-event{display:none}
 @media(max-width:850px){#edit-event{display:block;margin-top:14px;background:white}#banner{background-size:auto 58%}}
 @media(max-width:640px){#banner{background-size:45% auto}#copilot{row-gap:0}.tabs{flex-wrap:wrap;column-gap:15px;row-gap:0;margin-top:8px}.tabs a{font-size:13px;padding:8px 0}}
+
+.dialog:has(#auth-form){background:rgb(15 22 34 / 55%);backdrop-filter:blur(4px)}
+.dialog-box:has(#auth-form){
+  max-width:432px;max-height:calc(100dvh - 32px);overflow:auto;
+  padding:clamp(18px,5vw,30px);border-radius:22px;box-shadow:0 20px 64px #10182830
+}
+.dialog-box:has(#auth-form) h3{font-size:26px;letter-spacing:-.04em;margin-bottom:6px}
+#auth-form p{margin:0;color:var(--muted);font-size:14px}
+.auth-modes{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--bg);border-radius:12px;margin:20px 0}
+#auth-form button{font:700 14px system-ui;color:var(--muted);border:0;background:transparent;cursor:pointer;border-radius:9px;min-height:40px}
+#auth-form button[aria-pressed=true]{background:var(--card);color:light-dark(#b63900,#ffad78);box-shadow:0 1px 5px #17213724}
+#auth-form label{display:block;margin-top:16px;font-size:14px;font-weight:700}
+#auth-form [hidden]{display:none}
+#auth-form input{display:block;width:100%;margin:6px 0 0;padding:11px 13px;border:1px solid light-dark(#cdd1da,#636375);border-radius:10px;background:var(--card);color:var(--ink);font:400 16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+#auth-form input:focus{border-color:var(--brand);outline:3px solid var(--soft)}
+.auth-password{position:relative}
+#auth-form #au-pass{padding-right:72px}
+#auth-form #au-show{position:absolute;right:4px;top:4px;width:62px;color:light-dark(#b63900,#ffad78)}
+#auth-form button:hover{background:var(--soft)}
+#au-error:not(:empty){margin-top:12px;color:var(--bad);font-size:14px}
+#dlg-body:has(#auth-form) + .dlg-actions{margin-top:24px}
+.dialog-box:has(#auth-form) #dlg-ok{flex:1}
+
+.dialog-box:has(#auth-form) h3{display:flex;align-items:center;gap:12px;font-size:clamp(21px,5vw,26px);margin-bottom:12px}
+#dlg-title svg rect{fill:var(--brand)}
+#dlg-title svg :is(path,circle){fill:white}
+#auth-form button{font-family:inherit}

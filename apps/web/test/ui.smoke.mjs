@@ -31,6 +31,19 @@ const ok = (cond, msg) => {
   console.log('ok -', msg);
 };
 
+click($('signin-btn'));
+ok(window.document.activeElement === $('au-email'), 'sign in focuses email');
+click($('dlg-ok'));
+ok(!$('dialog').hidden, 'empty credentials keep dialog open');
+click($('au-new'));
+ok(!$('au-name-row').hidden && $('au-pass').minLength === 8, 'signup shows name and password requirements');
+click($('au-show'));
+ok($('au-pass').type === 'text', 'password can be revealed');
+click($('au-login'));
+ok($('au-name-row').hidden && $('au-pass').autocomplete === 'current-password', 'login restores existing account fields');
+click($('dlg-cancel'));
+ok(!$('auth-form'), 'cancel clears credentials');
+
 ok(/meals from \d+ kitchens/.test(view()), 'plan view renders a headline');
 ok(window.document.querySelectorAll('.slotcard').length === 3, 'fest preset shows three meal slots');
 
