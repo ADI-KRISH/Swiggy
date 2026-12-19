@@ -1,0 +1,41 @@
+name: Publish Event Mode demo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Assemble browser demo only
+        run: |
+          mkdir -p _site/{engine,vendor}
+          cp -R apps/web/{css,js} _site/
+          cp -R packages/engine/{src,data} _site/engine/
+          cp node_modules/qrcode-generator/dist/qrcode.js node_modules/jsqr/dist/jsQR.js _site/vendor/
+          for page in apps/web/*.html; do
+            sed -e 's|"/engine/|"./engine/|g' -e 's|"/vendor/|"./vendor/|g' \
+              -e 's|<head>|<head><script>globalThis.EVENT_MODE_API=false</script>|' \
+              "$page" > "_site/$(basename "$page")"
+          done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
