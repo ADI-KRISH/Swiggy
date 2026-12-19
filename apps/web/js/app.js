@@ -16,6 +16,8 @@ import {
   aggregate,
   slotLabel,
 } from '@eventmode/engine';
+import { desk } from './desk.js';
+import { interpret } from './copilot.js';
 import { api, apiBase, ApiError, detect } from './api.js';
 
 {
@@ -28,7 +30,10 @@ import { api, apiBase, ApiError, detect } from './api.js';
   const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
   const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
   const STORE = 'event-mode-v1';
-  const TABS = ['plan', 'responses', 'budget', 'event-day'];
+  const tools = ['command', 'passes', 'supplies'];
+  const TABS = ['plan', 'responses', 'budget', 'event-day', ...tools];
+  const displayDesk = desk({ dialog, toast, save, esc, loadResponses });
+  let refreshDesk;
 
   const localDate = d =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -294,7 +299,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
         <div class="kpi"><b>${inr(t.total)}</b><span>total with GST</span></div>
         <div class="kpi"><b>${inr(t.discount + t.rewards)}</b><span>saved by ordering in bulk</span></div>
       </div>
-      ${status}${warn}${risk}${excluded}${cards}
+      ${status}${warn}${excluded}${cards}${risk}
       <div class="actions">
         <button type="button" class="btn" id="confirm"${state.confirmed || !plan.orders.length || blocked ? ' disabled' : ''}>Confirm all orders (simulated)</button>
         ${blocked ? '<span class="hint">Some meals have no kitchen yet. Bring a kitchen back or change the event to confirm.</span>' : ''}
@@ -669,17 +674,18 @@ import { api, apiBase, ApiError, detect } from './api.js';
   }
 
   async function loadResponses() {
+    const owner = state;
     const all = [];
     let cursor;
     for (let i = 0; i < 10; i++) {
       const page = await api.get(
-        `/api/events/${state.event.id}/responses?limit=200${cursor ? `&cursor=${cursor}` : ''}`,
+        `/api/events/${owner.event.id}/responses?limit=200${cursor ? `&cursor=${cursor}` : ''}`,
       );
       all.push(...page.responses);
       cursor = page.nextCursor;
       if (!cursor) break;
     }
-    state.responses = all;
+    if (owner === state) owner.responses = all;
   }
   async function loadLink() {
     const id = state.event.id;
@@ -861,13 +867,62 @@ import { api, apiBase, ApiError, detect } from './api.js';
         : planEvent(state.event, RESTAURANTS, RESCUE_PARTNERS, new Date());
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
     document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === tab)));
-    $('view').innerHTML = { plan: viewPlan, responses: viewResponses, budget: viewBudget, 'event-day': viewDay }[tab]();
+    $('event-name').textContent = state.event.name || 'Your event';
+    $('event-info').textContent = [
+      state.event.type,
+      state.event.date &&
+        new Date(state.event.date + 'T12:00:00').toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+      state.event.headcount + ' invited',
+    ]
+      .filter(Boolean)
+      .join('   /   ');
+    const tool = tools.includes(tab);
+    document.querySelector('main').hidden = tool;
+    $('event-form').hidden = $('edit-event').hidden = tab !== 'plan';
+    document.querySelector('main').classList.toggle('wide', tab !== 'plan');
+    refreshDesk = displayDesk(state, plan, tracking, tool || tab === 'budget' ? tab : null);
+    $('view').innerHTML = tool
+      ? ''
+      : { plan: viewPlan, responses: viewResponses, budget: viewBudget, 'event-day': viewDay }[tab]();
     save();
     window.claude?.hot?.snapshot?.(() => state);
   }
 
   // ---------- events ----------
   function bind() {
+    if (window.qrcode)
+      window.setInterval(() => {
+        if (!document.hidden && tools.includes(activeTab())) refreshDesk?.();
+      }, 5000);
+    $('edit-event').onclick = () => {
+      $('event-form').scrollIntoView();
+      $('f-name').focus({ preventScroll: true });
+    };
+    $('copilot').onsubmit = ev => {
+      ev.preventDefault();
+      const patch = interpret($('brief').value);
+      if (!Object.keys(patch).length) return toast('Try “Hackathon for 500, ₹1.5 lakh, lunch and dinner”');
+      const e = state.event;
+      const draft = { ...e, ...patch, slotTurnout: null };
+      const preview = planEvent(draft, RESTAURANTS, RESCUE_PARTNERS, new Date());
+      dialog(
+        'Review your meal plan',
+        `<p>${esc(draft.name)} · ${draft.headcount} invited · ${inr(draft.budget)} budget</p><p>${draft.slots.map(slotLabel).join(' · ')}${patch.diet ? ' · All vegetarian' : ''}</p><b>${preview.totals.meals} meals · ${inr(preview.totals.total)}</b><p>Local classifier and planner. Check the date, diet and allergy settings retained from your current event. This updates the current event and resets per-meal turnout.${state.confirmed ? ' Confirmed orders will be cancelled.' : ''}</p>`,
+        'Apply plan',
+        () => {
+          if (state.event !== e) return;
+          Object.assign(e, patch, { slotTurnout: null });
+          fillForm();
+          location.hash = 'plan';
+          changed();
+          $('brief').value = '';
+        },
+      );
+    };
     $('event-form').addEventListener('input', readForm);
     $('event-form').addEventListener('submit', ev => ev.preventDefault());
     $('preset').addEventListener('change', async ev => {

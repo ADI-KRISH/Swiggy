@@ -1,1 +1,9 @@
-{ "singleQuote": true, "semi": true, "tabWidth": 2, "printWidth": 120, "trailingComma": "all", "arrowParens": "avoid" }
+{
+  "endOfLine": "auto",
+  "singleQuote": true,
+  "semi": true,
+  "tabWidth": 2,
+  "printWidth": 120,
+  "trailingComma": "all",
+  "arrowParens": "avoid"
+}

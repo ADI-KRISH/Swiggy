@@ -3,3 +3,4 @@ export * from './planner.js';
 export * from './rsvp.js';
 export * from '../data/restaurants.js';
 export * from '../data/presets.js';
+export * from './operations.js';

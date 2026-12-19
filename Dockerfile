@@ -6,7 +6,7 @@ COPY packages/engine/package.json packages/engine/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 # Production dependencies of the API and the engine only (no jsdom, eslint or embedded Postgres).
-RUN npm ci --omit=dev --workspace=apps/api --workspace=packages/engine
+RUN npm ci --omit=dev --workspace=apps/api --workspace=packages/engine --workspace=apps/web
 
 FROM node:22-slim
 ENV NODE_ENV=production

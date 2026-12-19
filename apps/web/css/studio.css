@@ -1,0 +1,70 @@
+:root{color-scheme:light;--bg:#f7f7f8;--ink:#20232e;--line:#e2e4e9;--brand:#fa5911;--soft:#fff0e6;--radius:15px}
+[hidden]{display:none!important}
+body{font-size:15px;letter-spacing:-.015em}
+.top{background:white;border-bottom:1px solid var(--line)}
+.top-in{padding-block:16px;justify-content:flex-start}
+.tag,.note{display:none}
+.brand h1{font-size:20px;letter-spacing:-.055em}
+.brand h1 span{color:#ef5006;margin-right:5px}
+.brand svg rect{fill:var(--brand)}
+.brand svg path,.brand svg circle{fill:white}
+.account{order:3;margin-left:auto}
+.preset{margin:0 0 0 16px;font-size:12px;color:var(--muted)}
+.preset select{margin:0;border:1px solid var(--line);font-size:13px;min-height:38px}
+.account .btn.ghost{border-color:var(--line)}
+#banner{background:#e94a08 url(feast.svg) right center/auto 100% no-repeat;border-radius:20px;margin-top:24px;color:white;padding:30px 36px}
+.caption{font-size:13px;font-weight:700;white-space:pre-wrap}
+#event-name{font-size:clamp(26px,3.2vw,44px);letter-spacing:-.055em;margin:9px 0 24px;max-width:62%;overflow-wrap:anywhere}
+#copilot{display:flex;background:white;border-radius:12px;align-items:center;padding:6px;max-width:60%;box-shadow:0 4px 14px #98220033}
+#copilot label{color:#bd3903;white-space:nowrap;margin:0 0 0 10px}
+#copilot input{border:0;background:white;flex:1;margin:0;font-size:14px;min-height:38px}
+#copilot button,.btn{background:#da4304;color:white;border-radius:9px;font-size:14px}
+#copilot button{border:none;padding:11px 16px;background:var(--ink);font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.94)}
+.tabs{gap:24px;margin:12px 0 0;border-bottom:1px solid #dcdde2}
+.tabs a,.tabs a[aria-selected=true]{border:0;border-bottom:3px solid transparent;background:none;border-radius:0;padding:16px 1px;font-size:14px;color:#595e6d;font-weight:700}
+.tabs a[aria-selected=true]{color:#c23c00;border-color:var(--brand)}
+.layout{grid-template-columns:310px minmax(0,1fr);padding-block:22px}
+.layout.wide{grid-template-columns:1fr}
+.card{padding:22px;box-shadow:0 2px 3px #23222e04}
+.form h2,.slotcard h3{font-size:19px;letter-spacing:-.04em}
+.form h2{margin-bottom:20px}
+.form label{font-size:13px}
+.form input,.form select{font-size:14px;background:#fafafa;border-radius:8px}
+.view .lead{font-size:21px;margin:0 0 5px;letter-spacing:-.035em}
+.view .lead em{color:inherit}
+.view .lead+.hint{font-size:14px!important}
+.kpis{gap:0;background:white;border:1px solid var(--line);border-radius:var(--radius);padding:19px 0}
+.kpi{border:none;border-radius:0;padding:0 18px;display:flex;flex-direction:column-reverse;align-items:flex-start;font-size:13px;color:var(--muted)}
+.kpi+.kpi{border-left:1px solid var(--line)}
+.kpi b{font-size:clamp(19px,2vw,27px);letter-spacing:-.055em;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;font-weight:600}
+.view .kpi:last-child b{color:#087550}
+.slotcard h3{border-left:4px solid var(--brand);padding-left:10px;margin-bottom:18px;align-items:center}
+.order{padding-block:17px}
+.order-head strong{font-size:17px}
+.items li{padding-block:5px}
+.deskhead,.pack,.meter{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.deskhead{margin-top:20px}
+.deskhead h2{letter-spacing:-.04em}
+#operations .grid2{margin:18px 0}
+#operations h3{margin-bottom:15px}
+#operations a{color:#bd3903;font-weight:700}
+#operations input,#operations select{background:#fafafa}
+.pack{border-bottom:1px solid var(--line);padding-bottom:9px}
+.pack b{margin-left:auto}
+.pack input{width:78px;margin:0}
+.meter{margin:12px 0;font-variant-numeric:tabular-nums}
+progress{margin-left:auto;width:60%;accent-color:var(--brand)}
+#camera{width:100%;max-height:340px}
+#ticket{text-align:center;margin-top:18px}
+#ticket code{display:block;overflow-wrap:anywhere;margin:12px 0}
+#ticket img{max-width:100%}
+@media(max-width:1000px){.preset{order:4;margin:0}.layout{grid-template-columns:270px minmax(0,1fr);gap:14px}#banner{background-size:42% auto}.kpi{padding:0 10px}.tabs{gap:17px}}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.results{grid-row:1}.form{grid-row:2}#banner{padding:22px;background-size:40% auto;background-position:right top}#copilot{max-width:none}.card{padding:16px}.tabs{scrollbar-width:thin}.top-in{gap:9px}.preset{width:100%;justify-content:space-between}.preset select{max-width:70%}}
+@media(max-width:640px){#banner{margin-top:12px;padding:16px;border-radius:14px;background-size:45% auto;background-position:110% 6px}.caption{font-size:11px;max-width:60%}#event-name{font-size:23px;margin-bottom:17px}#copilot{flex-wrap:wrap;padding:6px 8px}#copilot label{width:100%;font-size:12px;margin:0}#copilot input{padding:0;font-size:13px}#copilot button{padding:8px 10px}.brand h1{font-size:18px}.brand svg{width:32px;height:32px}.account{margin:0;justify-content:space-between;width:100%}.mode{padding:0;margin-right:auto}.tabs{margin-top:0}.tabs a{padding:13px 0}.layout{padding-top:15px}.kpis{row-gap:16px}.kpi:nth-child(3){border-left:0}.kpi{padding:0 14px}.deskhead{flex-wrap:wrap}.deskhead label{width:100%}.form{scroll-margin:12px}}
+
+#copilot{gap:10px}
+#edit-event{display:none}
+@media(max-width:850px){#edit-event{display:block;margin-top:14px;background:white}#banner{background-size:auto 58%}}
+@media(max-width:640px){#banner{background-size:45% auto}#copilot{row-gap:0}.tabs{flex-wrap:wrap;column-gap:15px;row-gap:0;margin-top:8px}.tabs a{font-size:13px;padding:8px 0}}

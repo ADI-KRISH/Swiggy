@@ -7,6 +7,7 @@ import { installErrors, installZod } from './plugins/errors.js';
 import { installAuth } from './plugins/auth.js';
 import { installWeb, importMapHash } from './plugins/web.js';
 import { createHub } from './plugins/sse.js';
+import { operationRoutes } from './modules/events/operations.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
@@ -68,6 +69,7 @@ export async function buildApp({ config, sql, now = () => new Date(), logger }) 
       await api.register(authRoutes);
       await api.register(catalogRoutes);
       await api.register(eventRoutes);
+      await api.register(operationRoutes);
       await api.register(planRoutes);
       await api.register(rsvpRoutes);
       await api.register(orderRoutes);

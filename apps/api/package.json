@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.js",
     "start": "node --env-file-if-exists=../../.env src/index.js",
-    "db:local": "node scripts/local-pg.js",
+    "db:local": "node --env-file-if-exists=../../.env scripts/local-pg.js",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.js",
     "db:seed": "node --env-file-if-exists=../../.env scripts/seed.js",
     "test": "node --env-file-if-exists=../../.env --test --test-concurrency=1 test/*.test.js"

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Event Mode prototype</title>
+<title>Event Mode · Swiggy</title>
 <meta name="claude:search" content="A working prototype of Event Mode, a bulk meal planner for college event organisers. You set up an event, collect attendee food preferences, and get a meal plan split across nearby kitchens with costs, a budget split and an event-day delivery tracker. Orange and charcoal app layout with a form on the left and the live plan on the right. Similar to catering planners and group food ordering tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
 <header class="top">
@@ -15,7 +15,7 @@
     <div class="brand">
       <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#fff"/><path d="M11 25h18l-2 5H13z" fill="#1d1d27"/><path d="M12 23a8 8 0 0 1 16 0z" fill="#fc8019"/><circle cx="20" cy="13" r="2" fill="#1d1d27"/></svg>
       <div>
-        <h1>Event Mode</h1>
+        <h1><span>Swiggy</span> Event Mode</h1>
         <p class="tag">Plan food for a whole college event in minutes</p>
       </div>
     </div>
@@ -32,6 +32,21 @@
   <p class="wrap note">Concept prototype for the Swiggy Food for Thought 2.0 student challenge. Restaurants, prices and people are sample data, and nothing is really ordered.</p>
 </header>
 
+<div class="wrap">
+<section id="banner">
+<div class="caption" id="event-info"></div><h2 id="event-name"></h2>
+<form id="copilot"><label for="brief">✦ &nbsp; AI Copilot</label><input id="brief" required maxlength="300" placeholder="Hackathon for 500, ₹1.5 lakh, lunch and dinner"><button>Plan <span>→</span></button></form>
+</section>
+<nav class="tabs" role="tablist" aria-label="Event tools">
+<a href="#plan" role="tab" data-tab="plan">Meal plan</a>
+<a href="#responses" role="tab" data-tab="responses">Responses</a>
+<a href="#budget" role="tab" data-tab="budget">Budget</a>
+<a href="#event-day" role="tab" data-tab="event-day">Event day</a>
+<a href="#command" role="tab" data-tab="command">Command centre</a>
+<a href="#passes" role="tab" data-tab="passes">Meal passes</a>
+<a href="#supplies" role="tab" data-tab="supplies">Instamart</a>
+</nav>
+<button id="edit-event" class="btn ghost small">Edit event details ↓</button><section id="operations" hidden></section></div>
 <main class="wrap layout">
   <form id="event-form" class="card form" autocomplete="off">
     <h2>Your event</h2>
@@ -82,12 +97,7 @@
   </form>
 
   <section class="results">
-    <nav class="tabs" role="tablist" aria-label="Views">
-      <a href="#plan" role="tab" data-tab="plan">Meal plan</a>
-      <a href="#responses" role="tab" data-tab="responses">Responses</a>
-      <a href="#budget" role="tab" data-tab="budget">Budget</a>
-      <a href="#event-day" role="tab" data-tab="event-day">Event day</a>
-    </nav>
+
     <div id="view" class="view" aria-live="polite"></div>
   </section>
 </main>
@@ -108,6 +118,6 @@
   <p>Event Mode prototype · Student team entry for the Swiggy Food for Thought 2.0 challenge · Sample data only</p>
 </footer>
 <script type="importmap">{ "imports": { "@eventmode/engine": "/engine/src/index.js" } }</script>
-<script type="module" src="js/app.js"></script>
+<script src="/vendor/qrcode.js"></script><script src="/vendor/jsQR.js"></script><script type="module" src="js/app.js"></script>
 </body>
 </html>

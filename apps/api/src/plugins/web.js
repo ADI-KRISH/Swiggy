@@ -23,5 +23,9 @@ export function importMapHash() {
 export async function installWeb(app) {
   if (!existsSync(WEB_DIR + 'index.html')) return;
   await app.register(fastifyStatic, { root: ENGINE_DIR, prefix: '/engine/', decorateReply: false });
+  for (const file of ['qrcode-generator/dist/qrcode.js', 'jsqr/dist/jsQR.js']) {
+    const source = readFileSync(repo + 'node_modules/' + file);
+    app.get('/vendor/' + file.split('/').pop(), async (req, reply) => reply.type('text/javascript').send(source));
+  }
   await app.register(fastifyStatic, { root: WEB_DIR, prefix: '/' });
 }

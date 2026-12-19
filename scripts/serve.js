@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const mounts = [
+  ['/vendor/qrcode.js', join(repo, 'node_modules/qrcode-generator/dist/qrcode.js')],
+  ['/vendor/jsQR.js', join(repo, 'node_modules/jsqr/dist/jsQR.js')],
   ['/engine/', join(repo, 'packages', 'engine')],
   ['/', join(repo, 'apps', 'web')],
 ];
@@ -22,9 +24,11 @@ const types = {
 
 createServer(async (req, res) => {
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const [prefix, dir] = mounts.find(([p]) => url.startsWith(p));
+  const [prefix, dir] = mounts.find(([p]) => (p.endsWith('.js') ? url === p : url.startsWith(p)));
   const rel = normalize(url.slice(prefix.length)).replace(/^(\.\.[/\\])+/, '');
-  const file = join(dir, rel.endsWith(sep) || rel === '' || rel === '.' ? join(rel, 'index.html') : rel);
+  const file = prefix.endsWith('.js')
+    ? dir
+    : join(dir, rel.endsWith(sep) || rel === '' || rel === '.' ? join(rel, 'index.html') : rel);
   if (!file.startsWith(dir)) {
     res.writeHead(403).end();
     return;

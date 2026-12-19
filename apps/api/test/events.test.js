@@ -122,3 +122,22 @@ test('leaving a kitchen out and bringing it back', async () => {
   assert.deepEqual(back.body.excluded, []);
   assert.equal((await t.call('POST', `/api/events/${ev.id}/exclusions/zzz`, { cookie: c })).status, 404);
 });
+test('meal passes, live counts and emergency orders are private and revision checked', async () => {
+  const cookie = await t.organiser();
+  const event = await t.call('POST', '/api/events', { cookie, body: form() });
+  const path = '/api/events/' + event.body.id + '/operations';
+  const send = body => t.call('POST', path, { cookie, body });
+  assert.equal((await t.call('GET', path, { cookie: await t.organiser() })).status, 404);
+  const issued = await send({ type: 'issue', number: 1, revision: 0 });
+  assert.equal(issued.status, 200, JSON.stringify(issued.body));
+  const collect = { type: 'collect', slot: 'lunch', code: issued.body.passes[1], revision: 1 };
+  assert.equal((await send(collect)).status, 200);
+  assert.equal((await send(collect)).status, 409);
+  assert.equal((await send({ ...collect, revision: 2 })).status, 400);
+  await send({ type: 'arrivals', slot: 'lunch', qty: 90, revision: 2 });
+  await send({ type: 'refill', slot: 'lunch', qty: 10, revision: 3 });
+  await send({ type: 'supply', cart: [2, 0, 0, 0, 0, 0], revision: 4 });
+  const { body } = await t.call('GET', path, { cookie });
+  assert.deepEqual(body.meals.lunch, { arrivals: 90, served: ['1'], extra: 10 });
+  assert.equal(body.purchases[0].total, 240);
+});

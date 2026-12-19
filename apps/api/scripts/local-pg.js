@@ -11,6 +11,7 @@ const pg = new EmbeddedPostgres({
   password: 'eventmode',
   port: Number(process.env.PGPORT) || 5432,
   persistent: true,
+  initdbFlags: ['--encoding=UTF8'],
 });
 const fresh = !existsSync(dir);
 if (fresh) await pg.initialise();

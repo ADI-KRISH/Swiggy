@@ -87,5 +87,33 @@ for (const key of ['hackathon', 'seminar', 'orientation']) {
   await go('plan');
   ok(/meals from/.test(view()), `${key} preset plans`);
 }
+$('brief').value = 'Hackathon for 500, ₹1.5 lakh, lunch and dinner';
+$('copilot').dispatchEvent(new window.Event('submit', { cancelable: true }));
+click($('dlg-ok'));
+ok(
+  $('f-headcount').value === '500' && $('f-budget').value === '150000' && $('f-type').value === 'Hackathon',
+  'copilot applies a brief',
+);
+window.qrcode = (await import('qrcode-generator')).default;
+await go('passes');
+click($('issue'));
+ok($('ticket').querySelector('img').src.startsWith('data:image/gif'), 'QR generated');
+$('token').value = $('ticket').querySelector('code').textContent;
+click($('redeem'));
+ok($('operations').textContent.includes('1 collected'), 'pass collected');
+await go('command');
+$('arrived').value = 600;
+click($('count'));
+ok(+$('qty').value > 1, 'forecast includes walk-ins');
+click($('refill'));
+click($('dlg-ok'));
+ok($('operations').textContent.includes('Forecast covered'), 'top-up covers shortfall');
+await go('supplies');
+const water = window.document.querySelector('.pack input');
+water.value = 2;
+water.dispatchEvent(new window.Event('input'));
+click($('checkout'));
+click($('dlg-ok'));
+ok($('operations').textContent.includes('₹240'), 'supply order recorded');
 assert.deepEqual(errors, []);
 console.log('UI smoke test passed');

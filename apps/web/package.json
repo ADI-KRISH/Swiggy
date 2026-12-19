@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/ui.smoke.mjs && node test/api.smoke.mjs",
+    "test": "node test/ui.smoke.mjs && node --env-file-if-exists=../../.env test/api.smoke.mjs",
     "test:offline": "node test/ui.smoke.mjs",
-    "test:api": "node test/api.smoke.mjs"
+    "test:api": "node --env-file-if-exists=../../.env test/api.smoke.mjs"
   },
   "dependencies": {
-    "@eventmode/engine": "*"
+    "@eventmode/engine": "*",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "jsdom": "^24.1.3"
