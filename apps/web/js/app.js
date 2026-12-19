@@ -16,6 +16,8 @@ import {
   aggregate,
   slotLabel,
 } from '@eventmode/engine';
+import { advisor } from './advisor.js';
+import { routeMap, bindMap } from './routes.js';
 import { hub } from './hub.js';
 import { desk } from './desk.js';
 import { interpret } from './copilot.js';
@@ -31,7 +33,8 @@ import { api, apiBase, ApiError, detect } from './api.js';
   const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
   const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
   const STORE = 'event-mode-v1';
-  const tools = ['command', 'passes', 'supplies'];
+  const tools = ['command', 'passes', 'supplies', 'analytics'];
+  const syncChat = advisor(() => ({ state, plan }));
   const TABS = ['plan', 'responses', 'budget', 'event-day', 'events', 'portals', ...tools];
   const displayDesk = desk({ dialog, toast, save, esc, loadResponses });
   let refreshDesk;
@@ -485,7 +488,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
       <div class="card clock"><label for="clock">Move the clock through the event day</label><b>${fmtTime(now)}</b>
         <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
         <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${state.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
-      ${lateAlert}
+      ${routeMap(rows, state)}${lateAlert}
       <div class="card">${rows
         .map(
           r => `<div class="trip"><div><strong>${esc(r.x.restaurant)}</strong> <span class="meta">· ${esc(slotLabel(r.x.slot))} · trip ${r.x.batch} of ${r.x.batches} · ${r.x.meals} meals</span>
@@ -591,7 +594,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
       <div class="card clock"><label for="clock">Move the clock through the event day</label><b id="clock-label">${fmtTime(now)}</b>
         <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
         <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${tracking.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
-      ${lateAlert}
+      ${routeMap(rows, state)}${lateAlert}
       <div class="card">${rows
         .map(
           r => `<div class="trip"><div><strong>${esc(r.o.restaurant)}</strong> <span class="meta">· ${esc(slotLabel(r.o.slot))} · ${esc(r.o.code)} · trip ${r.d.batch} of ${r.o.deliveries.length} · ${r.d.meals} meals</span>
@@ -955,6 +958,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
     ]
       .filter(Boolean)
       .join('   /   ');
+    syncChat(state);
     const workspace = displayHub(tab, state, rsvpLink);
     $('banner').hidden = tab === 'events';
     document.querySelector('.tabs').hidden = tab === 'events';
@@ -973,6 +977,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
 
   // ---------- events ----------
   function bind() {
+    bindMap($('view'));
     if (window.qrcode)
       window.setInterval(() => {
         if (!document.hidden && tools.includes(activeTab())) refreshDesk?.();

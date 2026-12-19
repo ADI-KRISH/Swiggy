@@ -141,3 +141,18 @@ a Node service behind Swiggy's real restaurant and logistics APIs.
 - All restaurants, prices, ratings, capacities, on-time rates and rescue partners are invented.
 - The campus rewards discount is an adjustable assumption, set to 0 by default.
 - Delivery fees (₹40 per trip plus ₹12 per km), 150 meals per trip and travel time (3 minutes per km plus 8) are rough estimates.
+
+## Local copilot, delivery map and analytics
+
+Run Ollama locally, download the model with `ollama pull qwen2.5:0.5b` and set
+`OLLAMA_MODEL=qwen2.5:0.5b` in the API's environment before startup. Leave it empty to disable chat.
+The API connects to Ollama on 127.0.0.1:11434 and requests CPU inference. A container has its own loopback
+interface, so the default configuration assumes the API runs directly on the host.
+
+- Use **Try the demo** or sign in, then open **Chat**. The model receives a base-plan summary and up to
+  three previous questions and answers. Chat is advisory. **Plan** still uses the local parser and
+  deterministic planner. Review suggestions before changing an event.
+- On **Event day**, move the simulation clock and select a numbered kitchen or specific delivery batch.
+  Positions are interpolated on a schematic campus map. The tracker does not collect rider GPS data.
+- **Analytics** combines planned meals, scans, extra boxes and supplies. Download the CSV for a per-meal
+  breakdown. Unclaimed meals include future servings. A pickup request does not verify a donation.

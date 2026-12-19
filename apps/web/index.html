@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A working prototype of Event Mode, a bulk meal planner for college event organisers. You set up an event, collect attendee food preferences, and get a meal plan split across nearby kitchens with costs, a budget split and an event-day delivery tracker. Orange and charcoal app layout with a form on the left and the live plan on the right. Similar to catering planners and group food ordering tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/studio.css"><link rel="stylesheet" href="css/portals.css">
+<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/studio.css"><link rel="stylesheet" href="css/portals.css"><link rel="stylesheet" href="css/insights.css">
 </head>
 <body>
 <header class="top">
@@ -35,7 +35,8 @@
 <div class="wrap">
 <section id="banner">
 <div class="caption" id="event-info"></div><h2 id="event-name"></h2>
-<form id="copilot"><label for="brief">✦ &nbsp; AI Copilot</label><input id="brief" required maxlength="300" placeholder="Hackathon for 500, ₹1.5 lakh, lunch and dinner"><button>Plan <span>→</span></button></form>
+<form id="copilot"><label for="brief">✦ &nbsp; AI Copilot</label><input id="brief" required maxlength="300" placeholder="Hackathon for 500, ₹1.5 lakh, lunch and dinner"><button type="button" id="ask" aria-controls="chat" aria-expanded="false">Chat</button><button>Plan <span>→</span></button></form>
+<section id="chat" hidden><div class="route-title"><strong id="model-name">Local copilot · Ollama</strong><button type="button" class="btn ghost small" id="clear-chat">Clear</button></div><div id="conversation" role="log"></div><form id="chat-form"><input aria-label="Ask about this plan" placeholder="How can I reduce the cost?" maxlength="500" required id="question"><button class="btn" id="send">Ask</button></form></section>
 </section>
 <nav class="tabs" role="tablist" aria-label="Event tools">
 <a href="#plan" role="tab" data-tab="plan">Meal plan</a>
@@ -45,7 +46,7 @@
 <a href="#command" role="tab" data-tab="command">Command centre</a>
 <a href="#passes" role="tab" data-tab="passes">Meal passes</a>
 <a href="#supplies" role="tab" data-tab="supplies">Instamart</a>
-<a href="#portals" role="tab" data-tab="portals">Portals</a></nav>
+<a href="#portals" role="tab" data-tab="portals">Portals</a><a href="#analytics" role="tab" data-tab="analytics">Analytics</a></nav>
 <section id="hub" hidden></section><button id="edit-event" class="btn ghost small">Edit event details ↓</button><section id="operations" hidden></section></div>
 <main class="wrap layout">
   <form id="event-form" class="card form" autocomplete="off">

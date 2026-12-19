@@ -40,7 +40,10 @@ ok(!$('au-name-row').hidden && $('au-pass').minLength === 8, 'signup shows name 
 click($('au-show'));
 ok($('au-pass').type === 'text', 'password can be revealed');
 click($('au-login'));
-ok($('au-name-row').hidden && $('au-pass').autocomplete === 'current-password', 'login restores existing account fields');
+ok(
+  $('au-name-row').hidden && $('au-pass').autocomplete === 'current-password',
+  'login restores existing account fields',
+);
 click($('dlg-cancel'));
 ok(!$('auth-form'), 'cancel clears credentials');
 
@@ -128,5 +131,17 @@ water.dispatchEvent(new window.Event('input'));
 click($('checkout'));
 click($('dlg-ok'));
 ok($('operations').textContent.includes('₹240'), 'supply order recorded');
+await go('analytics');
+ok(
+  $('operations').textContent.includes('1 / ') && $('operations').textContent.includes('₹240'),
+  'analytics includes scans and emergency supplies',
+);
+await go('event-day');
+const choice = $('trip-choice');
+ok(choice.options.length > 1, 'delivery map offers multiple trips');
+choice.selectedIndex = 1;
+const trip = choice.value;
+choice.dispatchEvent(new window.Event('change', { bubbles: true }));
+ok($('trip-choice').value === trip, 'map selection follows a trip');
 assert.deepEqual(errors, []);
 console.log('UI smoke test passed');

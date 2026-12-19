@@ -1,4 +1,5 @@
 import { emptyOps, operate, forecast, refillPrice, supplies, slotLabel } from '@eventmode/engine';
+import { insights } from './insights.js';
 import { api } from './api.js';
 const $ = id => document.getElementById(id);
 const money = n => '₹' + n.toLocaleString('en-IN');
@@ -27,7 +28,10 @@ export function desk({ dialog, toast, save, esc, loadResponses }) {
     loading = true;
     try {
       const previous = owner.responses.length;
-      const [latest] = await Promise.all([api.get(endpoint()), tab === 'command' ? loadResponses() : null]);
+      const [latest] = await Promise.all([
+        api.get(endpoint()),
+        ['command', 'analytics'].includes(tab) ? loadResponses() : null,
+      ]);
       if (owner === current && latest.revision >= (data?.revision ?? 0)) {
         const changed = previous !== owner.responses.length || latest.revision !== data?.revision || problem;
         data = latest;
@@ -83,6 +87,10 @@ export function desk({ dialog, toast, save, esc, loadResponses }) {
     }
     const e = current.event;
     const prefix = `<p class="hint">${problem || (e.id ? 'Synced with your event' : 'Offline · saved on this device')} · Simulated orders</p>`;
+    if (tab === 'analytics') {
+      insights(root, current, plan, data, prefix);
+      return;
+    }
     const options = `<label>Meal<select id="meal">${e.slots.map(s => `<option value="${s}" ${s === meal ? 'selected' : ''}>${slotLabel(s)}</option>`).join('')}</select></label>`;
     if (!['supplies', 'budget'].includes(tab) && !meal) {
       root.innerHTML = '<a href="#plan">Select a meal in the planner first</a>';

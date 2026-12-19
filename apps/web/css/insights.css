@@ -1,0 +1,183 @@
+#copilot #ask {
+  background: #ffebdd;
+  color: #a73600;
+}
+#copilot #ask[aria-expanded='true'] {
+  color: white;
+  background: #ae3504;
+}
+#chat {
+  background: white;
+  color: var(--ink);
+  margin-top: 12px;
+  max-width: 650px;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 8px 24px #78230026;
+}
+#banner:has(#chat:not([hidden])) {
+  background-size: 36% auto;
+  background-position: right top;
+}
+#conversation {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 14px;
+}
+#conversation p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#conversation .mine {
+  margin-left: 10%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 2px 14px;
+  background: #ffebdd;
+}
+#conversation .reply {
+  margin-right: 10%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 14px 2px;
+  background: #f1f4f5;
+}
+#chat-form,
+.route-title,
+.series > div:first-child,
+.collection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#question {
+  flex: 1;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+}
+.route-title {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.route-title span {
+  font-size: 12px;
+  color: var(--muted);
+}
+#route-map {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 18px;
+  align-items: center;
+}
+#route-map svg {
+  width: 100%;
+  border-radius: 16px;
+}
+[data-stop] {
+  cursor: pointer;
+}
+[data-stop]:hover circle,
+[data-stop]:focus circle {
+  stroke: #f7b441;
+}
+.route-detail select,
+.route-detail progress {
+  width: 100%;
+  display: block;
+  margin: 8px 0 14px;
+}
+.route-detail select {
+  font-size: 14px;
+}
+.route-detail p {
+  margin: 4px 0 12px;
+}
+.insights .series {
+  margin: 16px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bar-base {
+  margin: 7px 0;
+  background: #e9edee;
+  border-radius: 10px;
+  height: 12px;
+  overflow: hidden;
+}
+.bar-base > div {
+  background: #19705b;
+  height: 100%;
+  border-radius: 10px;
+}
+.bar-base .orange {
+  background: #ef6019;
+}
+.collection {
+  justify-content: flex-start;
+  gap: 20px;
+}
+.collection > div {
+  display: grid;
+  place-items: center;
+  width: 106px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(white 55%, transparent 56%), conic-gradient(#19705b var(--portion), #e9edee 0);
+}
+.collection b {
+  font-size: 22px;
+}
+@media (max-width: 1100px) {
+  #route-map {
+    grid-template-columns: 1fr;
+  }
+  .route-detail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .route-detail label {
+    grid-column: 1/-1;
+  }
+  .route-detail p {
+    margin: 0;
+  }
+}
+@media (max-width: 620px) {
+  .tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tabs a {
+    min-height: 40px;
+  }
+  #copilot button {
+    padding: 8px;
+  }
+  #copilot label {
+    width: auto;
+    flex: 1;
+  }
+  #copilot input {
+    flex: 1 0 100%;
+    order: 4;
+  }
+  #chat {
+    padding: 12px;
+  }
+  .route-card {
+    padding: 12px;
+  }
+  .route-detail {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar-base > div {
+    animation: reveal 0.4s ease-out;
+    transform-origin: left;
+  }
+  #chat {
+    animation: enter 0.2s ease-out;
+  }
+}
