@@ -1,0 +1,53 @@
+1
+00:00:00,380 --> 00:00:06,850
+A hundred and fifty students sign up for a hackathon. How many
+will still be there for breakfast?
+
+2
+00:00:07,380 --> 00:00:15,850
+Event Mode starts with five meal slots and a budget of seventy-
+two thousand rupees. The first plan assumes the same turnout
+throughout.
+
+3
+00:00:16,380 --> 00:00:24,850
+The organiser shares one link. Each student chooses their meals,
+diet, and allergies. This guest skips breakfast.
+
+4
+00:00:25,380 --> 00:00:32,850
+The guest gets a personal pass. It shows the collection point,
+reserved meals, and a single code for pickup.
+
+5
+00:00:33,380 --> 00:00:43,850
+In twenty-five simulated replies, twenty-four guests choose
+lunch. Only sixteen choose breakfast. The organiser applies
+those answers.
+
+6
+00:00:44,380 --> 00:00:54,850
+The new plan covers six hundred and fifty-one servings,
+including thirty-three spares. The quote drops by seven thousand
+two hundred and twenty-two rupees.
+
+7
+00:00:55,380 --> 00:01:02,850
+Four kitchens split the work. Each partner reviews its own
+orders, checks capacity, and marks each batch ready.
+
+8
+00:01:03,380 --> 00:01:11,850
+The organiser follows the breakfast delivery on a simulated map.
+The event clock shows when a rider should reach campus.
+
+9
+00:01:12,380 --> 00:01:19,850
+At lunch, a volunteer checks the guest's pass. A second attempt
+for the same meal gets blocked.
+
+10
+00:01:20,380 --> 00:01:29,850
+Organisers can compare spending and collections after the event.
+The next test is whether real hackathons can cut leftovers
+without running short.
