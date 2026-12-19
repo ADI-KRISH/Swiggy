@@ -8,6 +8,6 @@ export async function healthRoutes(app) {
     } catch (e) {
       req.log.error(e);
     }
-    return reply.code(db ? 200 : 503).send({ ok: db, db, version: '0.1.0' });
+    return reply.code(db ? 200 : 503).send({ ok: db, db, version: '0.1.0', revision: process.env.RENDER_GIT_COMMIT });
   });
 }

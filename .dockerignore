@@ -6,3 +6,8 @@ node_modules
 !.env.example
 .pgdata
 *.log
+**/test
+**/auth-*.png
+**/preview-temp.*
+.github
+.auth-check-*

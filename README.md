@@ -78,17 +78,48 @@ npm run lint       # eslint + prettier check
 
 `npm test -w packages/engine` and `npm run test:offline -w apps/web` need no database.
 
-## Deploy (one public link)
+## Docker and release checks
 
-One Docker image serves the API and the web app, with a free Neon Postgres behind it.
+Compose starts PostgreSQL and the web/API container on loopback. Put a unique random JWT_SECRET
+(at least 32 characters) in the ignored .env before starting. The app uses local HTTP in Compose.
+The image defaults to production mode for HTTPS hosting. Database migration and sample seeding run on startup.
 
-1. Create a free database at neon.tech and copy its connection string (it ends in `?sslmode=require`).
-2. Push this repo to GitHub (keep it private), then on render.com choose **New, Blueprint** and pick the repo
-   (`render.yaml` is already here). Paste the connection string as `DATABASE_URL` when asked. `JWT_SECRET` is generated.
-3. On each start the container runs the migrations and loads the sample catalogue, then serves on port 8080.
-4. Open the Render URL on a phone. Press **Try the demo**. Put that URL in the submission.
+To run a second copy alongside the native server on Windows, use PowerShell from the repository root.
 
-The free Render tier sleeps after inactivity, so open the link once before judges do.
+```powershell
+$env:COMPOSE_PROJECT_NAME='swiggy-phase4'
+$env:APP_HOST_PORT='8081'
+$env:DB_HOST_PORT='55484'
+$env:SMOKE_URL='http://127.0.0.1:8081'
+docker compose up --build --wait
+node scripts/check-release.js
+```
+
+The release check signs into a new demo account, verifies a populated plan and signs out.
+Use `docker compose down` with the same project name to stop this copy and keep its database.
+Compose defaults to ports 8080 and 5432 and the postgres:16 image. POSTGRES_IMAGE overrides that image.
+When testing this copy set TEST_DATABASE_URL to postgres://eventmode:eventmode@127.0.0.1:55484/eventmode_test.
+The test suite resets that database's public schema. Always use a dedicated test database.
+
+## Continuous delivery (disabled by default)
+
+[The release workflow](.github/workflows/release.yml) checks pull requests, pushes to main and manual runs
+after it is pushed to GitHub. It runs lint, application tests, an image build and two release checks
+with a container replacement in between. Only a successful push to main can trigger deployment.
+
+When ready to publish, configure the following.
+
+1. Provision a dedicated hosted PostgreSQL database. Create a Render Blueprint from [render.yaml](render.yaml)
+   and supply DATABASE_URL. Render generates JWT_SECRET. Creating the service can publish the initial release.
+2. Keep Render auto-deploys off. Set the GitHub production environment secret RENDER_DEPLOY_HOOK
+   to the service's [private deploy hook](https://render.com/docs/deploy-hooks). Set the repository variable
+   RENDER_SERVICE_URL to the HTTPS origin of that service.
+3. Set the repository variable ENABLE_RENDER_DEPLOY to true. After checks pass on the next main push,
+   the workflow requests that exact commit and polls /health until the database is healthy and the reported
+   revision matches the commit. Set the variable to false to disable later releases.
+
+Hosted chat stays disabled unless a model and reachable Ollama endpoint are configured.
+No local .env file or database is included in the release image.
 
 ## API
 
@@ -146,7 +177,7 @@ a Node service behind Swiggy's real restaurant and logistics APIs.
 
 Run Ollama locally, download the model with `ollama pull qwen2.5:0.5b` and set
 `OLLAMA_MODEL=qwen2.5:0.5b` in the API's environment before startup. Leave it empty to disable chat.
-The API connects to Ollama on 127.0.0.1:11434 and requests CPU inference. A container has its own loopback
+The API connects to Ollama on 127.0.0.1:11434 and requests CPU inference. Compose uses host.docker.internal to reach a local Ollama service. A container has its own loopback
 interface, so the default configuration assumes the API runs directly on the host.
 
 - Use **Try the demo** or sign in, then open **Chat**. The model receives a base-plan summary and up to

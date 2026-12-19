@@ -4,6 +4,7 @@ services:
   - type: web
     name: event-mode
     runtime: docker
+    autoDeployTrigger: 'off'
     plan: free
     healthCheckPath: /health
     envVars:

@@ -1,0 +1,60 @@
+name: Event Mode release
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_DATABASE_URL: postgres://eventmode:eventmode@127.0.0.1:5432/eventmode_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Generate a temporary local signing key
+        run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: docker compose up --wait --wait-timeout 120 db
+      - run: npm test
+      - run: docker compose up --build --wait --wait-timeout 150
+      - run: node scripts/check-release.js
+      - name: Verify startup with an existing database
+        run: |
+          docker compose up --force-recreate --no-deps --wait --wait-timeout 120 app
+          node scripts/check-release.js
+      - if: always()
+        run: docker compose down --volumes
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_RENDER_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Request deployment of the tested commit
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          SITE: ${{ vars.RENDER_SERVICE_URL }}
+        run: |
+          set -eu
+          test -n "$HOOK" && test -n "$SITE" || exit 1
+          curl --fail --silent --show-error --max-time 30 --output /dev/null --request POST --url-query "ref=$GITHUB_SHA" "$HOOK"
+          for attempt in $(seq 1 75); do
+            if curl -fsS --max-time 5 "${SITE%/}/health" | jq -e --arg sha "$GITHUB_SHA" '.ok and .db and .revision == $sha' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The tested revision did not become healthy."
+          exit 1

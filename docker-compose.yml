@@ -1,13 +1,39 @@
 services:
   db:
-    image: postgres:16
+    image: ${POSTGRES_IMAGE:-postgres:16}
     environment:
       POSTGRES_USER: eventmode
       POSTGRES_PASSWORD: eventmode
       POSTGRES_DB: eventmode
-    ports: ['5432:5432']
+    ports: ['127.0.0.1:${DB_HOST_PORT:-5432}:5432']
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./apps/api/scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U eventmode -d eventmode -h 127.0.0.1']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://eventmode:eventmode@db:5432/eventmode
+      JWT_SECRET: ${JWT_SECRET:-}
+      NODE_ENV: development
+      WEB_ORIGIN: http://localhost:${APP_HOST_PORT:-8080}
+      SIM_ENABLED: ${SIM_ENABLED:-true}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports: ['127.0.0.1:${APP_HOST_PORT:-8080}:8080']
+    healthcheck:
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
 volumes:
   pgdata:

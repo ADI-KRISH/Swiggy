@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 const schema = z.object({
+  OLLAMA_URL: z.string().url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default(''),
   NODE_ENV: z.string().default('development'),
   DATABASE_URL: z.string().min(1),

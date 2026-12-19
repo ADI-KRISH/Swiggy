@@ -38,7 +38,7 @@ export async function copilotRoutes(app) {
           ]),
           { role: 'user', content: 'Current event facts: ' + context + '\nQuestion: ' + question },
         ];
-        const response = await fetch('http://127.0.0.1:11434/api/chat', {
+        const response = await fetch(new URL('/api/chat', app.ctx.config.OLLAMA_URL), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(60000),
