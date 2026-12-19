@@ -31,11 +31,10 @@ partner kitchens during off-peak hours.
 
 ## Try it
 
-No install, no build step, no dependencies to run it.
+No install and no build step needed to run it.
 
 ```bash
 npm start          # serves the app at http://localhost:5173
-# or: python3 -m http.server 5173
 ```
 
 Then pick a preset (college fest, 24-hour hackathon, seminar, club orientation) from **Start from**, change anything in
@@ -50,25 +49,64 @@ A demo path that shows every feature in about two minutes:
 5. Back on **Meal plan**: **Confirm all orders (simulated)**, then drag the clock on **Event day** and tick
    **Simulate a late kitchen** to see the backup suggestion.
 
+## Run with the backend
+
+The page works on its own (above). With the API running it switches to **Live** mode: events, plans, attendee answers,
+orders, the delivery tracker and payments are saved on a server, and the public RSVP page works.
+
+```bash
+npm install
+docker compose up -d db              # Postgres 16 on :5432 (both databases are created)
+#   no Docker daemon? `npm run db:local -w apps/api` starts a real Postgres from an npm package instead
+cp .env.example .env                 # then set JWT_SECRET to 32+ random characters
+npm run db:migrate -w apps/api
+npm run db:seed -w apps/api          # sample kitchens + a demo organiser
+npm run dev -w apps/api              # API and web app at http://localhost:8080
+```
+
+Open http://localhost:8080 and press **Try the demo** (no sign-up). The badge in the header says **Live** or **Offline demo**.
+Add `?offline` to the address to force the offline demo. Attendees answer at `/rsvp.html?t=<token>`; the link is on the
+Responses tab.
+
 ## Run the tests
 
 ```bash
-npm test           # planner engine unit tests (node:test, no dependencies)
-npm install        # once, for the UI test only (installs jsdom)
-npm run test:ui    # clicks through every view in a simulated browser
+npm install        # once: installs workspaces, jsdom, eslint, prettier
+npm test           # engine + API + web (needs Postgres running, see above)
+npm run lint       # eslint + prettier check
 ```
+
+`npm test -w packages/engine` and `npm run test:offline -w apps/web` need no database.
+
+## Deploy (one public link)
+
+One Docker image serves the API and the web app, with a free Neon Postgres behind it.
+
+1. Create a free database at neon.tech and copy its connection string (it ends in `?sslmode=require`).
+2. Push this repo to GitHub (keep it private), then on render.com choose **New, Blueprint** and pick the repo
+   (`render.yaml` is already here). Paste the connection string as `DATABASE_URL` when asked. `JWT_SECRET` is generated.
+3. On each start the container runs the migrations and loads the sample catalogue, then serves on port 8080.
+4. Open the Render URL on a phone. Press **Try the demo**. Put that URL in the submission.
+
+The free Render tier sleeps after inactivity, so open the link once before judges do.
+
+## API
+
+JSON under `/api`; errors always look like `{ "error": { "code", "message", "details" } }`. Everything is sample data and
+labelled so. The full endpoint list, data model and business rules are in [CLAUDE.md](CLAUDE.md); decisions made where the
+spec was open are in [docs/questions.md](docs/questions.md).
 
 ## How it works
 
 ```
-index.html, css/styles.css     the page and its styles
-js/app.js                      UI: reads the form, keeps state, draws the four views
-js/engine/planner.js           planning engine (pure functions, no DOM, no clock)
-js/engine/rsvp.js              RSVP simulation and aggregation
-js/data/restaurants.js         sample kitchens, packages, prices, capacity, lead times
-js/data/presets.js             meal slots, diets, allergens and event templates
-scripts/serve.js               zero-dependency static server for `npm start`
-tests/                         engine tests and the UI smoke test
+packages/engine/src/planner.js   planning engine (pure functions, no DOM, no clock)
+packages/engine/src/rsvp.js      RSVP simulation and aggregation
+packages/engine/data/            sample kitchens, packages, prices, meal slots, event templates
+apps/api/                        Fastify API: auth, events, plans, RSVP, orders, tracking, budget, surplus
+apps/api/migrations/             plain SQL, applied in order
+apps/web/                        the page (index.html, js/app.js), the public RSVP page, js/api.js client
+scripts/serve.js                 zero-dependency static server for `npm start` (the offline demo)
+Dockerfile, render.yaml          one-image deploy
 ```
 
 The engine runs in this order, each step a separate, tested function:

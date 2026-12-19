@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/ui.smoke.mjs"
+    "test": "node test/ui.smoke.mjs && node test/api.smoke.mjs",
+    "test:offline": "node test/ui.smoke.mjs",
+    "test:api": "node test/api.smoke.mjs"
   },
   "dependencies": {
     "@eventmode/engine": "*"

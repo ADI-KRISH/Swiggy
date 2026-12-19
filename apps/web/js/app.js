@@ -16,6 +16,7 @@ import {
   aggregate,
   slotLabel,
 } from '@eventmode/engine';
+import { api, apiBase, ApiError, detect } from './api.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -73,7 +74,24 @@ import {
   let plan;
   let accounts = '';
 
+  // ---------- API mode ----------
+  // 'offline': everything runs in the browser with the shared engine (the original demo).
+  // 'api': the signed-in organiser's event, plan, answers, orders and tracker live on the server.
+  let mode = 'offline';
+  let apiUp = false;
+  let user = null;
+  let serverPlan = null; // latest plan from the server: { version, stale, plan }
+  let dirty = false; // edits not saved and re-planned by the server yet
+  let tracking = null;
+  let rsvpLink = null;
+  let contribs = {};
+  let closeStream = () => {};
+  let syncTimer = null;
+  let syncChain = Promise.resolve();
+  let editSeq = 0;
+
   function save() {
+    if (mode === 'api') return; // the server is the source of truth
     try {
       localStorage.setItem(STORE, JSON.stringify(state));
     } catch {
@@ -143,9 +161,11 @@ import {
   // ---------- form ----------
   function fillForm() {
     const e = state.event;
-    $('preset').innerHTML = Object.entries(PRESETS)
-      .map(([k, p]) => `<option value="${k}"${k === e.preset ? ' selected' : ''}>${esc(p.label)}</option>`)
-      .join('');
+    $('preset').innerHTML =
+      (e.preset ? '' : '<option value="" selected disabled>Choose a template…</option>') +
+      Object.entries(PRESETS)
+        .map(([k, p]) => `<option value="${k}"${k === e.preset ? ' selected' : ''}>${esc(p.label)}</option>`)
+        .join('');
     $('f-name').value = e.name;
     $('f-date').value = e.date;
     $('f-type').value = e.type;
@@ -209,6 +229,12 @@ import {
   }
 
   function changed() {
+    if (mode === 'api') {
+      if (state.confirmed) toast('Plan changed, so the confirmed orders will be cancelled');
+      scheduleSync();
+      render();
+      return;
+    }
     if (state.confirmed) {
       state.confirmed = null;
       toast('Plan changed, so the confirmed orders were cleared');
@@ -225,6 +251,8 @@ import {
       t = plan.totals,
       b = plan.budget;
     if (!e.slots.length) return `<div class="card"><p class="lead">Pick at least one meal to plan.</p></div>`;
+    // The server refuses to confirm a plan with meals that have no kitchen, so say so before the click.
+    const blocked = mode === 'api' && plan.warnings.some(w => w.type === 'unmet');
     const warn = plan.warnings.length
       ? `<div class="alert warn"><h3>Needs a look</h3><ul>${plan.warnings.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul></div>`
       : '';
@@ -258,7 +286,8 @@ import {
       ? `<div class="alert okay"><h3>Orders confirmed (simulated)</h3><p>${state.confirmed.ids.length} orders, ${esc(state.confirmed.ids.join(', '))}. Track them on the Event day tab.</p></div>`
       : '';
     return `<div><p class="lead"><em>${t.meals.toLocaleString('en-IN')}</em> meals from ${kitchens()} kitchens for ${esc(e.name || 'your event')}</p>
-        <p class="hint" style="font-size:16px">${inr(t.total)} all in, or ${inr(b.perHead)} a head. ${b.overBy ? `That is ${inr(b.overBy)} over your budget.` : `That is ${inr(b.underBy)} under your budget.`}</p></div>
+        <p class="hint" style="font-size:16px">${inr(t.total)} all in, or ${inr(b.perHead)} a head. ${b.overBy ? `That is ${inr(b.overBy)} over your budget.` : `That is ${inr(b.underBy)} under your budget.`}</p>
+        ${mode === 'api' ? `<p class="hint">Saved to your account · plan version ${serverPlan?.version ?? '…'}${dirty ? ' · saving…' : ''}</p>` : ''}</div>
       <div class="kpis">
         <div class="kpi"><b>${t.meals.toLocaleString('en-IN')}</b><span>meals planned</span></div>
         <div class="kpi"><b>${kitchens()}</b><span>kitchens</span></div>
@@ -267,7 +296,9 @@ import {
       </div>
       ${status}${warn}${risk}${excluded}${cards}
       <div class="actions">
-        <button type="button" class="btn" id="confirm"${state.confirmed || !plan.orders.length ? ' disabled' : ''}>Confirm all orders (simulated)</button>
+        <button type="button" class="btn" id="confirm"${state.confirmed || !plan.orders.length || blocked ? ' disabled' : ''}>Confirm all orders (simulated)</button>
+        ${blocked ? '<span class="hint">Some meals have no kitchen yet. Bring a kitchen back or change the event to confirm.</span>' : ''}
+        ${mode === 'api' && state.confirmed ? '<button type="button" class="btn ghost" id="cancel-orders">Cancel orders</button>' : ''}
         <button type="button" class="btn ghost" id="copy-csv">Copy plan as CSV</button>
         <button type="button" class="btn ghost" id="dl-csv">Download CSV</button>
       </div>`;
@@ -320,12 +351,7 @@ import {
           .join('')}</tbody></table></div>`
       : '';
     return `<p class="lead">Ask attendees, don't guess</p>
-      <div class="card actions"><span>RSVP link to share:</span><code>eventmode.example/r/${esc(
-        (e.name || 'event')
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .slice(0, 30),
-      )}</code>
+      <div class="card actions"><span>RSVP link to share:</span><code>${esc(linkText(e))}</code>${mode === 'api' ? '<button type="button" class="btn ghost small" id="copy-link">Copy link</button>' : ''}
         <button type="button" class="btn dark small" id="sim">Simulate 50 answers</button>
         <button type="button" class="btn ghost small" id="clear-rsvp"${state.responses.length ? '' : ' disabled'}>Clear answers</button></div>
       <div class="grid2">${phone}<div class="view">${stats}</div></div>${table}`;
@@ -382,10 +408,12 @@ import {
       </div>
       <div class="card"><h3 style="margin-bottom:8px">Cost per meal, by slot</h3>${bars(perSlot, Math.max(...perSlot.map(p => p.value), 1))}</div>
       <div class="card"><h3 style="margin-bottom:8px">Ways to spend less</h3>${plan.savings.length ? `<ul>${plan.savings.map(s => `<li>${esc(slotLabel(s.slot))}: swap ${s.qty} × ${esc(s.from)} for ${esc(s.to)} (${inr(s.price)} each) and save <b>${inr(s.save)}</b>.</li>`).join('')}</ul>` : '<p class="empty">This plan already uses the cheapest packages that fit.</p>'}</div>
-      <div class="card actions"><span>Summary for the college accounts office, ready for reimbursement.</span><button type="button" class="btn ghost" id="copy-acc">Copy summary</button></div>`;
+      ${mode === 'api' ? paymentsCard() : ''}
+      <div class="card actions"><span>Summary for the college accounts office, ready for reimbursement.</span><button type="button" class="btn ghost" id="copy-acc">Copy summary</button>${mode === 'api' ? '<button type="button" class="btn ghost" id="dl-acc">Download CSV</button>' : ''}</div>`;
   }
 
   function viewDay() {
+    if (mode === 'api' && state.confirmed && tracking) return viewDayApi();
     const s = plan.schedule;
     if (!s.length) return `<div class="card"><p class="lead">Nothing to deliver yet.</p></div>`;
     const lo = Math.floor((Math.min(...s.map(x => x.dispatch)) - 30) / 5) * 5;
@@ -439,12 +467,398 @@ import {
         <div class="track"><div class="fill" style="width:${r.pct.toFixed(0)}%"></div></div></div><div class="status ${r.cls}">${r.label}</div></div>`,
         )
         .join('')}</div>
-      <div class="card"><h3 style="margin-bottom:6px">Leftover food</h3><p>The plan keeps <b>${sp.meals}</b> spare meals (about ${sp.kg} kg) so nobody goes hungry. ${sp.partner ? `If they are not eaten, ${esc(sp.partner.name)} can collect them.` : 'No food rescue partner takes this few meals.'}</p>
+      ${surplusCard(sp)}`;
+  }
+
+  const surplusCard = sp =>
+    `<div class="card"><h3 style="margin-bottom:6px">Leftover food</h3><p>The plan keeps <b>${sp.meals}</b> spare meals (about ${sp.kg} kg) so nobody goes hungry. ${sp.partner ? `If they are not eaten, ${esc(sp.partner.name)} can collect them.` : 'No food rescue partner takes this few meals.'}</p>
         ${sp.partner ? `<button type="button" class="btn ghost" id="pickup"${state.pickup ? ' disabled' : ''}>${state.pickup ? 'Pickup requested (simulated)' : 'Request a pickup after the event'}</button>` : ''}</div>`;
+
+  const linkText = e =>
+    mode === 'api' && rsvpLink
+      ? `${location.origin}/rsvp.html?t=${rsvpLink.token}`
+      : `eventmode.example/r/${(e.name || 'event')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 30)}`;
+
+  function paymentsCard() {
+    const items = contribs.items || [];
+    return `<div class="card"><h3 style="margin-bottom:8px">Payments (simulated)</h3>
+      <p class="hint">${inr(contribs.paid?.total ?? 0)} recorded of ${inr(plan.totals.total)}. No real money moves.</p>
+      ${items.length ? `<table><tbody>${items.map(c => `<tr><td>${esc(c.payerName)} <span class="badge">${esc(c.payer)}</span></td><td class="num">${inr(c.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <form id="pay-form" class="row-add" style="margin-top:10px">
+        <select id="pay-payer" aria-label="Who paid"><option value="club">Club</option><option value="sponsor">Sponsor</option><option value="attendee">Attendee</option></select>
+        <input id="pay-name" type="text" placeholder="Name" maxlength="60" aria-label="Name" required>
+        <input id="pay-amount" type="number" min="1" step="1" placeholder="₹" aria-label="Amount" required>
+        <button class="btn ghost" type="submit">Record</button></form></div>`;
+  }
+
+  // Event day with real delivery state from the server.
+  const dayBase = () => Date.parse(`${state.event.date}T00:00:00+05:30`);
+  const minOf = iso => Math.round((Date.parse(iso) - dayBase()) / 60000);
+  const isoOf = min => new Date(dayBase() + min * 60000).toISOString();
+  const STATUS_LABEL = {
+    confirmed: 'Not started',
+    preparing: 'Being cooked',
+    on_the_way: 'On the way',
+    late: 'Running late',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+  };
+
+  function viewDayApi() {
+    const items = tracking.orders.flatMap(o => o.deliveries.map(d => ({ o, d })));
+    if (!items.length) return `<div class="card"><p class="lead">Nothing to deliver yet.</p></div>`;
+    const lo = Math.floor((Math.min(...items.map(x => minOf(x.d.dispatchAt))) - 30) / 5) * 5;
+    const hi = Math.ceil((Math.max(...items.map(x => minOf(x.d.serveAt))) + 30) / 5) * 5;
+    const now = Math.min(hi, Math.max(lo, minOf(tracking.clock)));
+    const rows = items.map(({ o, d }) => {
+      const dispatch = minOf(d.dispatchAt) + d.delayMin;
+      const arrive = minOf(d.arriveAt) + d.delayMin;
+      const serve = minOf(d.serveAt);
+      const lateArrival = arrive > serve - 5;
+      const pct =
+        d.status === 'confirmed'
+          ? 0
+          : d.status === 'preparing'
+            ? 10
+            : d.status === 'delivered'
+              ? 100
+              : Math.min(99, Math.max(10, 10 + (90 * (now - dispatch)) / Math.max(1, arrive - dispatch)));
+      const cls =
+        d.status === 'delivered'
+          ? lateArrival
+            ? 'late'
+            : 'done'
+          : d.status === 'on_the_way'
+            ? 'road'
+            : d.status === 'late'
+              ? 'late'
+              : '';
+      const label = d.status === 'delivered' && lateArrival ? 'Arrived late' : STATUS_LABEL[d.status] || d.status;
+      return {
+        o,
+        d,
+        dispatch,
+        arrive,
+        serve,
+        pct,
+        cls,
+        label,
+        late: d.status === 'late' || (d.status === 'delivered' && lateArrival),
+      };
+    });
+    const late = rows.filter(r => r.late);
+    const lateAlert = late.length
+      ? `<div class="alert warn"><h3>${late.length} ${late.length > 1 ? 'deliveries are' : 'delivery is'} running late</h3><ul>${[
+          ...new Set(late.map(r => `${r.o.restaurant}|${r.o.slot}`)),
+        ]
+          .map(k => {
+            const [name, slot] = k.split('|');
+            const rk = plan.risks.find(r => r.restaurant === name && r.slot === slot);
+            return `<li>${esc(name)} for ${esc(slotLabel(slot))}. ${rk?.backup ? `Backup: ${esc(rk.backup)}.` : 'Event Mode support would step in.'}</li>`;
+          })
+          .join('')}</ul></div>`
+      : '';
+    return `<p class="lead">Live delivery tracker <span class="hint" style="font-size:15px;font-weight:500">(simulated, updates live)</span></p>
+      <div class="card clock"><label for="clock">Move the clock through the event day</label><b id="clock-label">${fmtTime(now)}</b>
+        <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
+        <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${tracking.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
+      ${lateAlert}
+      <div class="card">${rows
+        .map(
+          r => `<div class="trip"><div><strong>${esc(r.o.restaurant)}</strong> <span class="meta">· ${esc(slotLabel(r.o.slot))} · ${esc(r.o.code)} · trip ${r.d.batch} of ${r.o.deliveries.length} · ${r.d.meals} meals</span>
+        <div class="meta">Leaves ${fmtTime(r.dispatch)} · arrives ${fmtTime(r.arrive)} · serving ${fmtTime(r.serve)}</div>
+        <div class="track"><div class="fill" style="width:${r.pct.toFixed(0)}%"></div></div></div><div class="status ${r.cls}">${r.label}</div></div>`,
+        )
+        .join('')}</div>
+      ${surplusCard(plan.surplus)}`;
+  }
+
+  // ---------- talking to the server ----------
+  const EVENT_FIELDS = [
+    'name',
+    'type',
+    'date',
+    'headcount',
+    'turnoutPct',
+    'budget',
+    'slots',
+    'slotTimes',
+    'diet',
+    'allergies',
+    'club',
+    'sponsor',
+    'rewardsPct',
+    'ecoOnly',
+    'excluded',
+    'slotTurnout',
+  ];
+  const eventPatch = e => Object.fromEntries(EVENT_FIELDS.map(k => [k, e[k]]));
+  const activeTab = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan');
+  // Do not redraw the page under someone who is typing their RSVP answer.
+  const renderUnlessTyping = () => {
+    if (document.activeElement?.closest?.('#rsvp-form, #pay-form')) return;
+    render();
+  };
+
+  function setBadge() {
+    const badge = $('mode-badge');
+    badge.textContent = mode === 'api' ? `Live · ${user?.name || 'signed in'}` : 'Offline demo';
+    badge.className = `mode ${mode === 'api' ? 'live' : 'off'}`;
+    badge.title =
+      mode === 'api'
+        ? 'Your event is saved on the server'
+        : 'Everything runs in your browser. Nothing is saved to a server.';
+    $('demo-btn').hidden = !(apiUp && mode !== 'api');
+    $('signin-btn').hidden = !(apiUp && mode !== 'api');
+    $('signout-btn').hidden = mode !== 'api';
+  }
+
+  function fail(err) {
+    if (err instanceof ApiError && err.status === 401) {
+      toast('Your session ended. Sign in again.');
+      leaveApi();
+      return;
+    }
+    toast(err instanceof ApiError ? err.message : 'Could not reach the server. Showing the plan from your browser.');
+  }
+
+  function scheduleSync() {
+    dirty = true;
+    editSeq++;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(enqueueSync, 350);
+  }
+  function enqueueSync() {
+    syncTimer = null;
+    syncChain = syncChain.then(runSync, runSync);
+    return syncChain;
+  }
+  async function flushSync() {
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+      enqueueSync();
+    }
+    await syncChain;
+  }
+
+  async function runSync() {
+    if (mode !== 'api') return;
+    const e = state.event;
+    const seq = editSeq;
+    try {
+      if (state.confirmed) {
+        await api.post(`/api/events/${e.id}/orders/cancel`);
+        state.confirmed = null;
+        tracking = null;
+        closeStream();
+      }
+      const saved = await api.patch(`/api/events/${e.id}`, eventPatch(e));
+      e.status = saved.status;
+      serverPlan = await api.post(`/api/events/${e.id}/plan`);
+      if (seq === editSeq) dirty = false;
+      renderUnlessTyping();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        toast(err.message);
+        await loadEvent(await api.get(`/api/events/${e.id}`)); // go back to what the server has
+      } else fail(err);
+    }
+  }
+
+  async function loadResponses() {
+    const all = [];
+    let cursor;
+    for (let i = 0; i < 10; i++) {
+      const page = await api.get(
+        `/api/events/${state.event.id}/responses?limit=200${cursor ? `&cursor=${cursor}` : ''}`,
+      );
+      all.push(...page.responses);
+      cursor = page.nextCursor;
+      if (!cursor) break;
+    }
+    state.responses = all;
+  }
+  async function loadLink() {
+    const id = state.event.id;
+    const { links } = await api.get(`/api/events/${id}/rsvp-links`);
+    rsvpLink = links.find(l => !l.revokedAt) || (await api.post(`/api/events/${id}/rsvp-links`));
+  }
+  async function loadTracking() {
+    tracking = await api.get(`/api/events/${state.event.id}/tracking`);
+    state.lateSim = tracking.lateSim;
+  }
+  async function loadBudget() {
+    contribs = (await api.get(`/api/events/${state.event.id}/budget`)).contributions;
+  }
+
+  function openStream() {
+    closeStream();
+    let timer;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          await loadTracking();
+          if (activeTab() !== 'responses') render();
+        } catch {
+          /* the next event will try again */
+        }
+      }, 150);
+    };
+    const stop = api.stream(`/api/events/${state.event.id}/tracking/stream`, {
+      'delivery.updated': refresh,
+      'delivery.late': refresh,
+      'order.updated': refresh,
+    });
+    closeStream = () => {
+      clearTimeout(timer);
+      stop();
+      closeStream = () => {};
+    };
+  }
+
+  async function loadEvent(ev) {
+    closeStream();
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    state = { event: ev, responses: [], confirmed: null, clock: null, lateSim: false, pickup: false, seed: 11 };
+    dirty = false;
+    tracking = null;
+    rsvpLink = null;
+    contribs = {};
+    serverPlan = null;
+    try {
+      serverPlan = await api.get(`/api/events/${ev.id}/plan`);
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
+    }
+    if (!serverPlan || serverPlan.stale) serverPlan = await api.post(`/api/events/${ev.id}/plan`);
+    const [orders, surplus] = await Promise.all([
+      api.get(`/api/events/${ev.id}/orders`),
+      api.get(`/api/events/${ev.id}/surplus`),
+      loadResponses(),
+      loadLink(),
+    ]).then(r => [r[0], r[1]]);
+    state.pickup = Boolean(surplus.pickup);
+    const live = orders.orders.filter(o => o.status !== 'cancelled');
+    if (live.length) {
+      state.confirmed = { ids: live.map(o => o.code) };
+      await loadTracking();
+      openStream();
+    }
+    fillForm();
+    setBadge();
+    render();
+  }
+
+  async function enterApi(organiser) {
+    user = organiser;
+    mode = 'api';
+    const { events } = await api.get('/api/events');
+    const open = events.find(e => e.status !== 'cancelled');
+    await loadEvent(open || (await api.post('/api/events', { preset: 'fest' })));
+    toast(`Signed in as ${organiser.name}`);
+  }
+
+  function leaveApi() {
+    closeStream();
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    mode = 'offline';
+    user = null;
+    serverPlan = null;
+    tracking = null;
+    dirty = false;
+    state = load() || fresh();
+    fillForm();
+    setBadge();
+    render();
+  }
+
+  async function boot() {
+    apiUp = await detect();
+    setBadge();
+    if (!apiUp) return;
+    try {
+      const { organiser } = await api.get('/api/auth/me');
+      await enterApi(organiser);
+    } catch {
+      /* not signed in: stay in the offline demo, with the buttons to sign in */
+    }
+  }
+
+  function signInDialog() {
+    dialog(
+      'Sign in to save your events',
+      `<label>Email <input id="au-email" type="email" autocomplete="username"></label>
+       <label>Password <input id="au-pass" type="password" autocomplete="current-password" placeholder="8 characters or more"></label>
+       <label class="check"><input id="au-new" type="checkbox"> Create a new account</label>
+       <label id="au-name-row" hidden>Your name <input id="au-name" type="text" maxlength="60"></label>`,
+      'Continue',
+      async () => {
+        const email = $('au-email').value.trim();
+        const password = $('au-pass').value;
+        const creating = $('au-new').checked;
+        try {
+          const body = creating
+            ? { email, password, name: $('au-name').value.trim() || email.split('@')[0] }
+            : { email, password };
+          const { organiser } = await api.post(creating ? '/api/auth/signup' : '/api/auth/login', body);
+          await enterApi(organiser);
+        } catch (err) {
+          fail(err);
+        }
+      },
+    );
+  }
+
+  async function runDemo() {
+    try {
+      const { organiser } = await api.post('/api/auth/demo');
+      await enterApi(organiser);
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  async function confirmOrders() {
+    try {
+      await flushSync();
+      const e = state.event;
+      const done = await api.post(
+        `/api/events/${e.id}/orders/confirm`,
+        { planVersion: serverPlan.version },
+        { 'Idempotency-Key': crypto.randomUUID() },
+      );
+      state.confirmed = { ids: done.orders.map(o => o.code) };
+      await loadTracking();
+      openStream();
+      location.hash = 'event-day';
+      render();
+      toast('Orders confirmed (simulated)');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'PLAN_OUT_OF_DATE') {
+        if (err.details?.plan) serverPlan = err.details.plan;
+        else serverPlan = await api.post(`/api/events/${state.event.id}/plan`);
+        dirty = false;
+        render();
+        dialog(
+          'The plan changed',
+          `<p>${esc(err.message)}</p><p class="hint">The page now shows the updated plan. Check it, then confirm again.</p>`,
+        );
+      } else fail(err);
+    }
   }
 
   function render() {
-    plan = planEvent(state.event, RESTAURANTS, RESCUE_PARTNERS, new Date());
+    // While edits are still being saved, show the same engine's answer locally so the page never lags.
+    plan =
+      mode === 'api' && serverPlan && !dirty
+        ? serverPlan.plan
+        : planEvent(state.event, RESTAURANTS, RESCUE_PARTNERS, new Date());
     const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
     document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === tab)));
     $('view').innerHTML = { plan: viewPlan, responses: viewResponses, budget: viewBudget, 'event-day': viewDay }[tab]();
@@ -456,11 +870,37 @@ import {
   function bind() {
     $('event-form').addEventListener('input', readForm);
     $('event-form').addEventListener('submit', ev => ev.preventDefault());
-    $('preset').addEventListener('change', ev => {
-      state = { ...fresh(), event: fromPreset(ev.target.value) };
+    $('preset').addEventListener('change', async ev => {
+      const key = ev.target.value;
+      if (mode === 'api') {
+        try {
+          await flushSync();
+          await loadEvent(await api.post('/api/events', { preset: key }));
+          toast(`Started a new event from ${PRESETS[key].label}`);
+        } catch (err) {
+          fail(err);
+        }
+        return;
+      }
+      state = { ...fresh(), event: fromPreset(key) };
       fillForm();
       render();
-      toast(`Loaded ${PRESETS[ev.target.value].label}`);
+      toast(`Loaded ${PRESETS[key].label}`);
+    });
+    $('demo-btn').addEventListener('click', runDemo);
+    $('signin-btn').addEventListener('click', signInDialog);
+    $('signout-btn').addEventListener('click', async () => {
+      try {
+        await flushSync();
+        await api.post('/api/auth/logout');
+      } catch {
+        /* leave anyway */
+      }
+      leaveApi();
+      toast('Signed out. Back to the offline demo.');
+    });
+    $('dlg-body').addEventListener('change', ev => {
+      if (ev.target.id === 'au-new') $('au-name-row').hidden = !ev.target.checked;
     });
     $('al-add').addEventListener('click', () => {
       const allergen = $('al-name').value,
@@ -478,7 +918,18 @@ import {
       drawAllergies();
       changed();
     });
-    addEventListener('hashchange', render);
+    addEventListener('hashchange', async () => {
+      render();
+      if (mode === 'api' && activeTab() === 'budget') {
+        try {
+          await flushSync();
+          await loadBudget();
+          render();
+        } catch (err) {
+          fail(err);
+        }
+      }
+    });
     $('dlg-cancel').addEventListener('click', closeDialog);
     $('dlg-ok').addEventListener('click', () => {
       const f = dlgOk;
@@ -507,6 +958,15 @@ import {
       switch (el.id) {
         case 'confirm': {
           const t = plan.totals;
+          if (mode === 'api') {
+            dialog(
+              'Confirm all orders?',
+              `<p>${plan.orders.length} orders to ${kitchens()} kitchens, ${t.meals.toLocaleString('en-IN')} meals, ${inr(t.total)} in total.</p><p class="hint">This is a prototype: nothing is ordered and no money moves.</p>`,
+              'Confirm orders',
+              confirmOrders,
+            );
+            break;
+          }
           dialog(
             'Confirm all orders?',
             `<p>${plan.orders.length} orders to ${kitchens()} kitchens, ${t.meals.toLocaleString('en-IN')} meals, ${inr(t.total)} in total.</p><p class="hint">This is a prototype: nothing is ordered and no money moves.</p>`,
@@ -524,6 +984,29 @@ import {
           );
           break;
         }
+        case 'cancel-orders':
+          api
+            .post(`/api/events/${e.id}/orders/cancel`)
+            .then(() => {
+              state.confirmed = null;
+              tracking = null;
+              closeStream();
+              render();
+              toast('Orders cancelled');
+            })
+            .catch(fail);
+          break;
+        case 'copy-link':
+          copyText(linkText(e), 'Link');
+          break;
+        case 'dl-acc':
+          fetch(`${apiBase()}/api/events/${e.id}/accounts-summary?format=csv`, { credentials: 'include' })
+            .then(r =>
+              r.ok ? r.text() : Promise.reject(new ApiError(r.status, 'INTERNAL', 'Could not get the summary')),
+            )
+            .then(text => download(`${(e.name || 'event').replace(/[^\w]+/g, '-')}-accounts.csv`, text))
+            .catch(fail);
+          break;
         case 'copy-csv':
           copyText(toCSV(plan), 'Plan');
           break;
@@ -531,15 +1014,48 @@ import {
           download(`${(e.name || 'event').replace(/[^\w]+/g, '-')}-meal-plan.csv`, toCSV(plan));
           break;
         case 'sim':
+          if (mode === 'api') {
+            api
+              .post(`/api/events/${e.id}/responses/simulate`, { count: 50, seed: state.seed++ })
+              .then(loadResponses)
+              .then(() => {
+                render();
+                toast('50 sample answers added');
+              })
+              .catch(fail);
+            break;
+          }
           state.responses.push(...simulateResponses(50, e.slots, state.seed++));
           render();
           toast('50 sample answers added');
           break;
         case 'clear-rsvp':
+          if (mode === 'api') {
+            api
+              .del(`/api/events/${e.id}/responses`)
+              .then(() => {
+                state.responses = [];
+                render();
+              })
+              .catch(fail);
+            break;
+          }
           state.responses = [];
           render();
           break;
         case 'apply-rsvp': {
+          if (mode === 'api') {
+            flushSync()
+              .then(() => api.post(`/api/events/${e.id}/responses/apply`))
+              .then(updated => {
+                state.event = updated;
+                fillForm();
+                changed();
+                toast('Plan updated from attendee answers');
+              })
+              .catch(fail);
+            break;
+          }
           const agg = aggregate(state.responses, e.slots);
           const scale = Math.max(1, e.headcount / agg.responses);
           e.diet = agg.diet;
@@ -557,6 +1073,17 @@ import {
           copyText(accounts, 'Summary');
           break;
         case 'pickup':
+          if (mode === 'api') {
+            api
+              .post(`/api/events/${e.id}/surplus/pickup`)
+              .then(() => {
+                state.pickup = true;
+                render();
+                toast('Pickup requested (simulated)');
+              })
+              .catch(fail);
+            break;
+          }
           state.pickup = true;
           render();
           toast('Pickup requested (simulated)');
@@ -565,19 +1092,76 @@ import {
     });
     $('view').addEventListener('input', ev => {
       if (ev.target.id === 'clock') {
+        if (mode === 'api' && tracking) {
+          $('clock-label').textContent = fmtTime(Number(ev.target.value)); // the server is asked on release
+          return;
+        }
         state.clock = Number(ev.target.value);
         render();
       }
       if (ev.target.id === 'late-sim') {
+        if (mode === 'api' && tracking) {
+          api
+            .post(`/api/events/${state.event.id}/sim/late`, { on: ev.target.checked })
+            .then(t => {
+              tracking = t;
+              state.lateSim = t.lateSim;
+              render();
+            })
+            .catch(fail);
+          return;
+        }
         state.lateSim = ev.target.checked;
         render();
       }
     });
+    $('view').addEventListener('change', ev => {
+      if (ev.target.id !== 'clock' || mode !== 'api' || !tracking) return;
+      api
+        .post(`/api/events/${state.event.id}/sim/clock`, { at: isoOf(Number(ev.target.value)) })
+        .then(t => {
+          tracking = t;
+          render();
+        })
+        .catch(fail);
+    });
     $('view').addEventListener('submit', ev => {
+      if (ev.target.id === 'pay-form') {
+        ev.preventDefault();
+        api
+          .post(`/api/events/${state.event.id}/contributions`, {
+            payer: $('pay-payer').value,
+            payerName: $('pay-name').value.trim(),
+            amount: Number($('pay-amount').value),
+          })
+          .then(loadBudget)
+          .then(() => {
+            render();
+            toast('Payment recorded (simulated)');
+          })
+          .catch(fail);
+        return;
+      }
       if (ev.target.id !== 'rsvp-form') return;
       ev.preventDefault();
       const f = ev.target;
       const pick = name => [...f.querySelectorAll(`[name="${name}"]:checked`)].map(i => i.value);
+      if (mode === 'api' && rsvpLink) {
+        api
+          .post(`/api/rsvp/${rsvpLink.token}`, {
+            name: f.querySelector('#r-name').value.trim() || 'Guest',
+            diet: pick('r-diet')[0] || 'veg',
+            allergies: pick('r-al'),
+            attend: Object.fromEntries(state.event.slots.map(s => [s, pick('r-slot').includes(s)])),
+          })
+          .then(loadResponses)
+          .then(() => {
+            render();
+            toast('Answer recorded');
+          })
+          .catch(fail);
+        return;
+      }
       state.responses.push({
         id: `me-${Date.now()}`,
         name: f.querySelector('#r-name').value.trim() || 'Guest',
@@ -595,6 +1179,7 @@ import {
     fillForm();
     bind();
     render();
+    boot();
   }
   const hot = window.claude?.hot;
   if (hot?.ready) hot.ready(d => start(d && d.event ? d : null));

@@ -15,6 +15,10 @@ export const DEFAULTS = {
 
 const slotDef = id => SLOT_DEFS.find(s => s.id === id);
 
+// Meals a kitchen can cook for one slot. A caller can pass `slotCapacity` on a kitchen
+// (a copy of the catalogue) to take away meals already promised to other events.
+export const capacityOf = (rest, slot) => rest.slotCapacity?.[slot] ?? rest.maxMealsPerSlot;
+
 // Split an integer total by percentages so the parts always add back to the total
 // (largest remainder method).
 export function splitByPercent(total, pctMap) {
@@ -124,7 +128,12 @@ export function allocate(demand, restaurants, event, now) {
     weights: event.weights,
   };
   const remaining = {};
-  const left = (rid, slot) => remaining[`${rid}:${slot}`] ?? restaurants.find(r => r.id === rid).maxMealsPerSlot;
+  const left = (rid, slot) =>
+    remaining[`${rid}:${slot}`] ??
+    capacityOf(
+      restaurants.find(r => r.id === rid),
+      slot,
+    );
   const assignments = [];
   const warnings = [];
   const used = new Set();
@@ -295,7 +304,7 @@ export function backups(assignments, remaining, restaurants, event, now) {
     const alt = restaurants
       .filter(r => r.id !== rest.id && r.onTimeRate >= 0.9)
       .map(r => ({ r, p: r.packages.find(p => isEligible(p, r, line, ctx)) }))
-      .filter(x => x.p && (remaining[`${x.r.id}:${a.slot}`] ?? x.r.maxMealsPerSlot) > 0)
+      .filter(x => x.p && (remaining[`${x.r.id}:${a.slot}`] ?? capacityOf(x.r, a.slot)) > 0)
       .sort((x, y) => y.r.onTimeRate - x.r.onTimeRate)[0];
     out.push({
       slot: a.slot,
@@ -317,7 +326,7 @@ export function savingsIdeas(assignments, remaining, restaurants, event, now, li
     for (const r of restaurants)
       for (const p of r.packages) {
         if (p.id === a.packageId || !isEligible(p, r, line, ctx) || p.price >= a.unitPrice) continue;
-        const spare = r.id === a.restaurantId ? Infinity : (remaining[`${r.id}:${a.slot}`] ?? r.maxMealsPerSlot);
+        const spare = r.id === a.restaurantId ? Infinity : (remaining[`${r.id}:${a.slot}`] ?? capacityOf(r, a.slot));
         if (spare < a.qty) continue;
         const save = (a.unitPrice - p.price) * a.qty;
         if (!best || save > best.save) best = { save, to: `${p.name} from ${r.name}`, price: p.price };

@@ -77,3 +77,28 @@ export const PRESETS = {
     ecoOnly: false,
   },
 };
+
+// A fresh event from a template. `date` is passed in (YYYY-MM-DD) so this stays pure.
+export function eventFromPreset(key, date) {
+  const p = PRESETS[key];
+  if (!p) return null;
+  return {
+    preset: key,
+    name: p.name,
+    type: p.type,
+    date,
+    headcount: p.headcount,
+    turnoutPct: p.turnoutPct,
+    budget: p.budget,
+    slots: [...p.slots],
+    slotTimes: Object.fromEntries(SLOT_DEFS.map(s => [s.id, s.time])),
+    diet: { ...p.diet },
+    allergies: p.allergies.map(a => ({ diet: 'veg', ...a })),
+    club: p.club,
+    sponsor: p.sponsor,
+    rewardsPct: 0,
+    ecoOnly: p.ecoOnly,
+    excluded: [],
+    slotTurnout: null,
+  };
+}

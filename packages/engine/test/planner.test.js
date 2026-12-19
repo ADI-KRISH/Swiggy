@@ -13,7 +13,9 @@ import {
   toCSV,
   isEligible,
 } from '../src/planner.js';
-import { simulateResponses, aggregate } from '../src/rsvp.js';
+import { simulateResponses, aggregate, applyResponses } from '../src/rsvp.js';
+import { eventFromPreset } from '../data/presets.js';
+import { capacityOf } from '../src/planner.js';
 
 const NOW = new Date(2026, 11, 19, 10, 0); // 19 Dec 2026, 10 AM
 const ev = (p, extra = {}) => ({ ...PRESETS[p], date: '2026-12-24', excluded: [], ...extra });
@@ -158,4 +160,37 @@ test('allergy groups fall back to a compatible diet when needed', () => {
   const subs = plan.assignments.filter(a => a.servedAs);
   assert.ok(subs.length > 0);
   for (const a of subs) assert.ok(['vegan'].includes(a.servedAs) || a.diet === 'nonveg');
+});
+
+test('eventFromPreset builds a plannable event', () => {
+  const e = eventFromPreset('fest', '2026-12-25');
+  assert.equal(e.date, '2026-12-25');
+  assert.equal(eventFromPreset('nope', '2026-12-25'), null);
+  const plan = planEvent(e, RESTAURANTS, RESCUE_PARTNERS, new Date('2026-12-19T00:00:00'));
+  assert.ok(plan.totals.meals > 1000);
+});
+
+test('applyResponses copies diet, turnout and scaled allergies', () => {
+  const e = eventFromPreset('fest', '2026-12-25');
+  const answers = simulateResponses(100, e.slots, 3);
+  const next = applyResponses(e, answers);
+  assert.equal(
+    Object.values(next.diet).reduce((a, b) => a + b, 0),
+    100,
+  );
+  assert.deepEqual(Object.keys(next.slotTurnout), e.slots);
+  assert.equal(applyResponses(e, []), null);
+  assert.equal(e.slotTurnout, null, 'input is not mutated');
+});
+
+test('slotCapacity on a kitchen lowers what the planner can use', () => {
+  const now = new Date('2026-12-10T00:00:00');
+  const e = eventFromPreset('seminar', '2026-12-25');
+  const base = planEvent(e, RESTAURANTS, RESCUE_PARTNERS, now);
+  const squeezed = RESTAURANTS.map(r => ({ ...r, slotCapacity: { lunch: 0 } }));
+  assert.equal(capacityOf(squeezed[0], 'lunch'), 0);
+  assert.equal(capacityOf(RESTAURANTS[0], 'lunch'), RESTAURANTS[0].maxMealsPerSlot);
+  const plan = planEvent(e, squeezed, RESCUE_PARTNERS, now);
+  assert.ok(plan.warnings.some(w => w.type === 'unmet' && w.slot === 'lunch'));
+  assert.ok(!base.warnings.some(w => w.type === 'unmet'));
 });

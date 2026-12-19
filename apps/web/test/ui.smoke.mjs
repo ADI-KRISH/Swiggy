@@ -17,6 +17,7 @@ globalThis.addEventListener = window.addEventListener.bind(window);
 const errors = [];
 window.addEventListener('error', e => errors.push(e.message));
 
+globalThis.EVENT_MODE_API = false; // this test is for the offline demo
 await import('../js/app.js');
 const $ = id => window.document.getElementById(id);
 const view = () => $('view').textContent;

@@ -102,3 +102,21 @@ export function aggregate(responses, slots) {
 }
 
 export const slotLabel = id => SLOT_DEFS.find(s => s.id === id)?.label || id;
+
+// Copy attendee answers into an event: diet mix, per-slot turnout and allergy counts
+// (scaled from responders up to the full invite list). Returns a new event; null if no answers.
+export function applyResponses(event, responses) {
+  const agg = aggregate(responses, event.slots);
+  if (!agg) return null;
+  const scale = Math.max(1, event.headcount / agg.responses);
+  const turnoutPct = Math.round(
+    Object.values(agg.slotTurnout).reduce((a, b) => a + b, 0) / Math.max(1, event.slots.length),
+  );
+  return {
+    ...event,
+    diet: agg.diet,
+    slotTurnout: agg.slotTurnout,
+    turnoutPct: Math.max(1, turnoutPct),
+    allergies: agg.allergies.map(a => ({ ...a, count: Math.round(a.count * scale) })),
+  };
+}

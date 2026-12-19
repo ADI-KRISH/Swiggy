@@ -1,0 +1,71 @@
+// @ts-check
+import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
+import { conflict, unauthenticated } from '../../errors.js';
+import { createEvent } from '../events/service.js';
+import { planAndStore } from '../plans/service.js';
+import { findEvent } from '../events/repo.js';
+
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+const DEMO_DOMAIN = 'demo.eventmode.test';
+export const DEMO_EMAIL = `demo@${DEMO_DOMAIN}`;
+
+const publicOrganiser = r => ({ id: r.id, email: r.email, name: r.name });
+
+export async function signup({ sql }, { email, name, password }) {
+  const hash = await bcrypt.hash(password, 10);
+  try {
+    const [row] =
+      await sql`INSERT INTO organisers (email, name, password_hash) VALUES (${email}, ${name}, ${hash}) RETURNING *`;
+    return publicOrganiser(row);
+  } catch (e) {
+    if (e.code === '23505') throw conflict('An account with this email already exists');
+    throw e;
+  }
+}
+
+export async function login({ sql }, { email, password }) {
+  const [row] = await sql`SELECT * FROM organisers WHERE email = ${email}`;
+  // Compare against a dummy hash for unknown emails so timing does not reveal which emails exist.
+  const ok = await bcrypt.compare(password, row?.password_hash ?? DUMMY_HASH);
+  if (!row || !ok) throw unauthenticated('Email or password is wrong');
+  return publicOrganiser(row);
+}
+
+export async function me({ sql }, id) {
+  const [row] = await sql`SELECT * FROM organisers WHERE id = ${id}`;
+  if (!row) throw unauthenticated();
+  return publicOrganiser(row);
+}
+
+/**
+ * A throwaway organiser with a ready fest event and plan, so judges never sign up and never
+ * share state with each other. Old demo accounts are cleaned up on the way.
+ */
+export async function createDemoSession(ctx) {
+  const { sql, now } = ctx;
+  await sql`DELETE FROM organisers WHERE email LIKE ${'%@' + DEMO_DOMAIN} AND email <> ${DEMO_EMAIL} AND created_at < ${new Date(now().getTime() - 24 * 3600 * 1000)}`;
+  return sql.begin(async tx => {
+    const email = `demo-${randomBytes(6).toString('hex')}@${DEMO_DOMAIN}`;
+    const [org] =
+      await tx`INSERT INTO organisers (email, name, password_hash) VALUES (${email}, 'Demo organiser', '!') RETURNING *`;
+    const created = await createEvent(ctx, org.id, { preset: 'fest' }, tx);
+    await planAndStore(tx, created, now());
+    return { organiser: publicOrganiser(org), event: await findEvent(tx, created.id, org.id) };
+  });
+}
+
+/** Seeded, permanent demo organiser for local development (no password login). */
+export async function ensureSeedDemo(ctx) {
+  const { sql, now } = ctx;
+  let [org] = await sql`SELECT * FROM organisers WHERE email = ${DEMO_EMAIL}`;
+  if (!org)
+    [org] =
+      await sql`INSERT INTO organisers (email, name, password_hash) VALUES (${DEMO_EMAIL}, 'Demo organiser', '!') RETURNING *`;
+  const [has] = await sql`SELECT 1 FROM events WHERE organiser_id = ${org.id} LIMIT 1`;
+  if (!has) {
+    const created = await createEvent(ctx, org.id, { preset: 'fest' });
+    await planAndStore(sql, created, now());
+  }
+  return publicOrganiser(org);
+}

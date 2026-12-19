@@ -1,0 +1,17 @@
+# Render blueprint: one web service built from the Dockerfile. The database is a free Neon Postgres
+# (create it at neon.tech and paste its connection string as DATABASE_URL in the Render dashboard).
+services:
+  - type: web
+    name: event-mode
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # e.g. postgres://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SIM_ENABLED
+        value: 'true'
