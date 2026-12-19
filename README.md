@@ -187,3 +187,21 @@ interface, so the default configuration assumes the API runs directly on the hos
   Positions are interpolated on a schematic campus map. The tracker does not collect rider GPS data.
 - **Analytics** combines planned meals, scans, extra boxes and supplies. Download the CSV for a per-meal
   breakdown. Unclaimed meals include future servings. A pickup request does not verify a donation.
+
+## Swiggy Food MCP
+
+Open [Swiggy Food](http://localhost:8080/#swiggy) in the API-served app. Sign in as an organiser or choose
+**Try the demo**. Use **Explore sample menus** for the local MCP server or **Connect Swiggy** for the official
+[Food MCP service](https://mcp.swiggy.com/builders/docs/reference/protocol/).
+
+The backend uses the MCP SDK, dynamic registration and OAuth with PKCE. The default callback is
+`http://localhost:8080/api/swiggy/callback`. Set SWIGGY_ORIGIN to the exact externally visible origin
+without a trailing slash when the port changes. The callback must be accepted by Swiggy. Authorise only
+on Swiggy's own page. Tokens are kept in server memory for the organiser session, expire locally after
+one hour and are discarded on disconnect, logout or restart. Disconnect clears local access only.
+
+Select **Load saved addresses**, choose a delivery address, search a restaurant or cuisine, then open a menu.
+The only supported tools are get_addresses, search_restaurants and get_restaurant_menu. The sample server
+uses the same MCP client with an in-memory transport and the sample kitchens. Confirm the rupee unit price
+for live dishes before comparing with planned servings. Prices exclude fees, taxes and discounts. Menu data
+does not establish bulk capacity or allergy handling. This comparison never changes a cart, order or plan.

@@ -16,6 +16,7 @@ import {
   aggregate,
   slotLabel,
 } from '@eventmode/engine';
+import { swiggyFood } from './swiggy.js';
 import { advisor } from './advisor.js';
 import { routeMap, bindMap } from './routes.js';
 import { hub } from './hub.js';
@@ -34,8 +35,9 @@ import { api, apiBase, ApiError, detect } from './api.js';
   const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
   const STORE = 'event-mode-v1';
   const tools = ['command', 'passes', 'supplies', 'analytics'];
+  const food = swiggyFood();
   const syncChat = advisor(() => ({ state, plan }));
-  const TABS = ['plan', 'responses', 'budget', 'event-day', 'events', 'portals', ...tools];
+  const TABS = ['plan', 'responses', 'budget', 'event-day', 'events', 'portals', 'swiggy', ...tools];
   const displayDesk = desk({ dialog, toast, save, esc, loadResponses });
   let refreshDesk;
   const displayHub = hub({
@@ -793,7 +795,10 @@ import { api, apiBase, ApiError, detect } from './api.js';
     user = organiser;
     mode = 'api';
     const { events } = await api.get('/api/events');
-    const open = events.find(e => e.status !== 'cancelled');
+    const resume = location.hash === '#swiggy' && window.sessionStorage.getItem('swiggy-return-event');
+    if (resume) window.sessionStorage.removeItem('swiggy-return-event');
+    const open =
+      events.find(e => e.id === resume && e.status !== 'cancelled') || events.find(e => e.status !== 'cancelled');
     await loadEvent(open || (await api.post('/api/events', { preset: 'fest' })));
     toast(`Signed in as ${organiser.name}`);
   }
@@ -963,7 +968,8 @@ import { api, apiBase, ApiError, detect } from './api.js';
     $('banner').hidden = tab === 'events';
     document.querySelector('.tabs').hidden = tab === 'events';
     document.querySelector('.my-events').setAttribute('aria-current', tab === 'events' ? 'page' : 'false');
-    const tool = tools.includes(tab) || workspace;
+    food(tab, state, plan, runDemo);
+    const tool = tools.includes(tab) || workspace || tab === 'swiggy';
     document.querySelector('main').hidden = tool;
     $('event-form').hidden = $('edit-event').hidden = tab !== 'plan';
     document.querySelector('main').classList.toggle('wide', tab !== 'plan');

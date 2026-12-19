@@ -26,6 +26,7 @@ export async function authRoutes(app) {
     return { organiser };
   });
   app.post('/auth/logout', { preHandler: app.authenticate }, async (req, reply) => {
+    app.ctx.disconnectSwiggy(req);
     app.endSession(reply);
     return reply.code(204).send();
   });

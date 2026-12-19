@@ -7,6 +7,7 @@ import { installErrors, installZod } from './plugins/errors.js';
 import { installAuth } from './plugins/auth.js';
 import { installWeb, importMapHash } from './plugins/web.js';
 import { createHub } from './plugins/sse.js';
+import { swiggyRoutes } from './modules/swiggy.js';
 import { copilotRoutes } from './modules/copilot.js';
 import { portalRoutes } from './modules/events/portals.js';
 import { operationRoutes } from './modules/events/operations.js';
@@ -29,6 +30,7 @@ export async function buildApp({ config, sql, now = () => new Date(), logger }) 
   const app = Fastify({
     logger: logger ?? {
       level: config.LOG_LEVEL,
+      serializers: { req: req => ({ method: req.method, url: req.url.split('?')[0] }) },
       redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body.password', 'res.headers["set-cookie"]'],
     },
     trustProxy: true,
@@ -74,6 +76,7 @@ export async function buildApp({ config, sql, now = () => new Date(), logger }) 
       await api.register(operationRoutes);
       await api.register(portalRoutes);
       await api.register(copilotRoutes);
+      await api.register(swiggyRoutes);
       await api.register(planRoutes);
       await api.register(rsvpRoutes);
       await api.register(orderRoutes);

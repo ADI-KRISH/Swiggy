@@ -1,0 +1,63 @@
+#swiggy-food {
+  padding-bottom: 32px;
+}
+#swiggy-food .food-actions,
+#food-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#food-panel .hint {
+  margin: 16px 0 0;
+  max-width: 85ch;
+}
+#food-status {
+  color: #18604b;
+  font-weight: 650;
+  font-size: 14px;
+}
+#food-search {
+  align-items: end;
+  margin: 16px 0;
+}
+#food-search label {
+  flex: 1 1 250px;
+  margin: 0;
+}
+#swiggy-food input,
+#swiggy-food select {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px;
+  background: #fafafa;
+  margin-top: 6px;
+  min-height: 44px;
+}
+#dishes input {
+  max-width: 145px;
+}
+#dishes .lineup > div {
+  flex: 1 1 250px;
+}
+#dishes output {
+  font-weight: 700;
+  color: #166345;
+}
+#food-results h3 {
+  margin-top: 14px;
+}
+#swiggy-food[inert] {
+  cursor: progress;
+}
+@media (max-width: 620px) {
+  #food-search button,
+  .food-actions button {
+    width: 100%;
+  }
+  #swiggy-food .deskhead {
+    margin-bottom: 14px;
+  }
+}
