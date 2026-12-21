@@ -1,74 +1,136 @@
-# Event Mode
+<div align="center">
 
-**Plan food for a whole college event in minutes.** A prototype for the Swiggy _Food for Thought 2.0_ student challenge.
+# ![Event Mode](docs/event-mode.svg)
 
-> Concept prototype. Restaurants, prices, ratings and people in it are sample data, and nothing is really ordered.
+<h3>How many lunches should you order for 800 students?</h3>
 
-## The problem
+Plan meals, check your budget and track collections with QR passes.
 
-Student organisers feed hundreds of people at fests, hackathons, seminars and club events. Today that means phoning
-caterers, guessing how many people will turn up and what they eat, chasing allergy needs on WhatsApp, splitting one huge
-order across kitchens by hand, and then begging the accounts office to reimburse a pile of bills. Food runs out or gets
-thrown away, and the organiser spends the event on the phone with delivery riders.
+[**▶ Watch the demo**](docs/submission/Event-Mode.mp4) · [**View the pitch**](docs/submission/Event-Mode.pdf) · [**Run the app**](#run-the-app)
 
-## The idea
+<sub>90-second demo · 5-slide pitch · Swiggy Food for Thought 2.0 student project</sub>
 
-**Event Mode** is a bulk-ordering mode inside the Swiggy app for event organisers. The organiser describes the event once,
-attendees answer a three-question food RSVP, and Event Mode builds the whole meal plan:
+</div>
 
-| Step                  | What Event Mode does                                                                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Describe the event | Headcount, expected turnout, budget, which meals (breakfast to a midnight snack), diet mix, allergies, eco-packaging rule                                 |
-| 2. Ask attendees      | A shareable RSVP link (diet, allergies, which meals they'll attend). Answers update turnout per meal, the diet mix and allergy-safe counts                |
-| 3. Get the plan       | Picks packages from nearby kitchens, splits the order when one kitchen can't cook it all, keeps allergy-safe meals separate, adds a small spare buffer    |
-| 4. Check the money    | Bulk discounts, delivery and GST worked out; who pays (club fund, sponsor, a per-attendee share); cheaper swaps; a summary the accounts office can use    |
-| 5. Run the day        | A dispatch schedule so food lands 20 minutes before serving, staggered trips for big orders, a live tracker, backup kitchens for ones that are often late |
-| 6. Waste less         | Spare meals are estimated up front and can be sent to a food rescue partner after the event                                                               |
+## From sign-up to pickup
 
-Why Swiggy: it already has the restaurant network, rider fleet and student user base (Swiggy Student Rewards). Event
-orders are large, planned days ahead and repeat every semester, which makes them attractive, predictable demand for
-partner kitchens during off-peak hours.
+![Students reply, kitchens prepare meals, deliveries reach campus and volunteers scan meal passes.](docs/meal-journey.svg)
 
-## Try it
+### Try a festival lunch
 
-No install and no build step needed to run it.
+Choose **College fest day (800)**, paste this into **AI Copilot** and click **Plan**.
 
-```bash
-npm start          # serves the app at http://localhost:5173
-```
+> Plan lunch for **800 students** at a college tech fest with a budget of **₹150 per person**. Include **70% vegetarian** and **30% non-vegetarian** meals.
 
-Then pick a preset (college fest, 24-hour hackathon, seminar, club orientation) from **Start from**, change anything in
-the form on the left, and move through the tabs: **Meal plan → Responses → Budget → Event day**.
+<div align="center">
 
-A demo path that shows every feature in about two minutes:
+![At 85% turnout, 680 guests plus 34 spare lunches means 714 meals. The sample quote is ₹99,506 out of ₹1,20,000, leaving ₹20,494.](docs/fest-lunch.svg)
 
-1. Load _College fest day (800)_ and read the plan: 2,000+ meals split over several kitchens, allergy-safe lines marked.
-2. Click **Leave out this kitchen** on any order: the plan moves those meals elsewhere instantly.
-3. **Responses** tab: **Simulate 50 answers**, fill in the phone form yourself, then **Use these answers in the plan**.
-4. **Budget** tab: budget vs plan, who pays, cheaper swaps, the accounts summary.
-5. Back on **Meal plan**: **Confirm all orders (simulated)**, then drag the clock on **Event day** and tick
-   **Simulate a late kitchen** to see the backup suggestion.
+_Sample plan for 85% turnout with 5% extra meals._
 
-## Run with the backend
+</div>
 
-The page works on its own (above). With the API running it switches to **Live** mode: events, plans, attendee answers,
-orders, the delivery tracker and payments are saved on a server, and the public RSVP page works.
+> [!NOTE]
+> The demo simulates orders, payments, deliveries and food pickups. No money changes hands.
+
+<details>
+<summary><strong>Explore the demo one tab at a time</strong></summary>
+
+| What you want to do              | Where to go                                                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find out who’s coming            | In **Responses**, click **Simulate 50 answers**, then **Use these answers in the plan**.                                                     |
+| Check what you’ll pay            | Open **Budget** to see food costs, discounts, delivery fees and tax.                                                                         |
+| See what happens if food is late | Confirm the simulated orders in **Meal plan**. Open **Event day**, type a time or drag the slider, then turn on **Simulate a late kitchen**. |
+| Feed unexpected guests           | Enter the number of people on site in **Command centre**. Review how many extra meals you need.                                              |
+| Get more water or plates         | Choose packs in **Instamart** and review the cost before confirming.                                                                         |
+| Hand out lunch                   | In **Meal passes**, issue a guest pass. Try using it twice for lunch. The second attempt should be blocked.                                  |
+| Check the final numbers          | Open **Analytics** to see spending, collections and meals still unclaimed.                                                                   |
+
+An unclaimed meal may still be picked up later. Count the actual leftovers before arranging a pickup. Check allergy requests directly with the kitchen.
+
+</details>
+
+## Run the app
+
+**You’ll need** Node.js 20 or newer and npm. Run these commands in the project folder.
 
 ```bash
 npm install
-docker compose up -d db              # Postgres 16 on :5432 (both databases are created)
-#   no Docker daemon? `npm run db:local -w apps/api` starts a real Postgres from an npm package instead
-cp .env.example .env                 # then set JWT_SECRET to 32+ random characters
-npm run db:migrate -w apps/api
-npm run db:seed -w apps/api          # sample kitchens + a demo organiser
-npm run dev -w apps/api              # API and web app at http://localhost:8080
+npm start
 ```
 
-Open http://localhost:8080 and press **Try the demo** (no sign-up). The badge in the header says **Live** or **Offline demo**.
-Add `?offline` to the address to force the offline demo. Attendees answer at `/rsvp.html?t=<token>`; the link is on the
-Responses tab.
+[**Open the local demo →**](http://localhost:5173) · No sign-in needed.
 
-## Run the tests
+<details>
+<summary><strong>Save events and share RSVP or kitchen links</strong></summary>
+
+1. Install dependencies with `npm install` if needed.
+2. Copy `.env.example` to `.env` and set `JWT_SECRET` to a unique random value of at least 32 characters.
+3. Start PostgreSQL and the app.
+
+```bash
+docker compose up -d db
+npm run db:migrate -w apps/api
+npm run db:seed -w apps/api
+npm run dev -w apps/api
+```
+
+Without Docker, run `npm run db:local -w apps/api` in a separate terminal instead of the first command.
+
+Open [localhost:8080](http://localhost:8080) and select **Try the demo**. Find the attendee link under **Responses**. Use [offline mode](http://localhost:8080/?offline) to switch back to browser-only planning.
+
+</details>
+
+<details>
+<summary><strong>Browse Swiggy menus</strong></summary>
+
+With the server running, open [Swiggy Food](http://localhost:8080/#swiggy) and choose **Try the demo** or sign in.
+
+- **Explore sample menus** lets you try the feature without a Swiggy account.
+- **Connect Swiggy** lets you choose a saved address, search nearby restaurants and open a menu.
+
+You can compare a dish’s price with your budget. The comparison leaves your plan and cart unchanged. Ask the restaurant whether it can prepare the full quantity.
+
+</details>
+
+---
+
+## For developers
+
+[**How the app fits together**](docs/submission/Architecture.pdf) · [**API and data model**](CLAUDE.md) · [**Design decisions**](docs/questions.md)
+
+<details>
+<summary><strong>How the app chooses meals and kitchens</strong></summary>
+
+The [planning engine](packages/engine/src/planner.js) runs in the browser. Each stage is a separate, tested JavaScript function.
+
+| Stage                          | Decision                                                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Demand** · `computeDemand`   | Estimate turnout for each meal and add 5% spare capacity. Allocate allergy requests first, then split the remaining servings by diet using the largest-remainder method.                                                              |
+| **Allocation** · `allocate`    | Filter packages by meal, diet, listed allergens, lead time, packaging and kitchen exclusions. Rank by price, rating, reliability, distance and packaging. Fill scarce options first, respect capacity and flag dietary substitutions. |
+| **Pricing** · `priceOrders`    | Group orders by kitchen and meal. Apply bulk discounts, optional campus rewards, delivery fees and 5% GST.                                                                                                                            |
+| **Dispatch** · `buildSchedule` | Schedule the last arrival 20 minutes before serving. Stagger earlier trips by 10 minutes and account for cooking and travel time.                                                                                                     |
+| **Contingencies**              | Suggest available backup kitchens, cheaper swaps, funding splits and a possible rescue partner for surplus meals.                                                                                                                     |
+
+</details>
+
+<details>
+<summary><strong>Project files and tests</strong></summary>
+
+| Component                               | Location                                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| Planning and RSVP logic                 | [Engine](packages/engine/src/) · [Sample data](packages/engine/data/)                |
+| Organiser, attendee and kitchen views   | [Web app](apps/web/)                                                                 |
+| Fastify API and PostgreSQL              | [API](apps/api/) · [Migrations](apps/api/migrations/)                                |
+| Local server and deployment             | [Static server](scripts/serve.js) · [Dockerfile](Dockerfile) · [Render](render.yaml) |
+| Endpoint reference and design decisions | [**API and data model**](CLAUDE.md) · [**Open questions**](docs/questions.md)        |
+
+The API serves JSON under `/api`. Errors contain an `error` object with `code`, `message` and `details`.
+
+### Tests
+
+> [!WARNING]
+> The API tests reset the public schema in `TEST_DATABASE_URL`. Use a dedicated test database.
 
 ```bash
 npm install        # once: installs workspaces, jsdom, eslint, prettier
@@ -78,7 +140,49 @@ npm run lint       # eslint + prettier check
 
 `npm test -w packages/engine` and `npm run test:offline -w apps/web` need no database.
 
-## Docker and release checks
+</details>
+
+<details>
+<summary><strong>How the Swiggy connection works</strong></summary>
+
+Open [Swiggy Food](http://localhost:8080/#swiggy) in the API-served app. Sign in as an organiser or choose
+**Try the demo**. Use **Explore sample menus** for the local MCP server or **Connect Swiggy** for the official
+[Food MCP service](https://mcp.swiggy.com/builders/docs/reference/protocol/).
+
+The backend uses the MCP SDK, dynamic registration and OAuth with PKCE. The default callback is
+`http://localhost:8080/api/swiggy/callback`. Set SWIGGY_ORIGIN to the exact externally visible origin
+without a trailing slash when the port changes. The callback must be accepted by Swiggy. Authorise only
+on Swiggy's own page. Tokens are kept in server memory for the organiser session, expire locally after
+one hour and are discarded on disconnect, logout or restart. Disconnect clears local access only.
+
+Select **Load saved addresses**, choose a delivery address, search a restaurant or cuisine, then open a menu.
+The only supported tools are get_addresses, search_restaurants and get_restaurant_menu. The sample server
+uses the same MCP client with an in-memory transport and the sample kitchens. Confirm the rupee unit price
+for live dishes before comparing with planned servings. Prices exclude fees, taxes and discounts. Menu data
+does not establish bulk capacity or allergy handling. This comparison never changes a cart, order or plan.
+
+</details>
+
+<details>
+<summary><strong>Set up chat and explore the map and reports</strong></summary>
+
+Run Ollama locally, download the model with `ollama pull qwen2.5:0.5b` and set
+`OLLAMA_MODEL=qwen2.5:0.5b` in the API's environment before startup. Leave it empty to disable chat.
+The API connects to Ollama on 127.0.0.1:11434 and requests CPU inference. Compose uses host.docker.internal to reach a local Ollama service. A container has its own loopback
+interface, so the default configuration assumes the API runs directly on the host.
+
+- Use **Try the demo** or sign in, then open **Chat**. The model receives a base-plan summary and up to
+  three previous questions and answers. Chat is advisory. **Plan** still uses the local parser and
+  deterministic planner. Review suggestions before changing an event.
+- On **Event day**, move the simulation clock and select a numbered kitchen or specific delivery batch.
+  Positions are interpolated on a schematic campus map. The tracker does not collect rider GPS data.
+- **Analytics** combines planned meals, scans, extra boxes and supplies. Download the CSV for a per-meal
+  breakdown. Unclaimed meals include future servings. A pickup request does not verify a donation.
+
+</details>
+
+<details>
+<summary><strong>Docker and release checks</strong></summary>
 
 Compose starts PostgreSQL and the web/API container on loopback. Put a unique random JWT_SECRET
 (at least 32 characters) in the ignored .env before starting. The app uses local HTTP in Compose.
@@ -101,7 +205,10 @@ Compose defaults to ports 8080 and 5432 and the postgres:16 image. POSTGRES_IMAG
 When testing this copy set TEST_DATABASE_URL to postgres://eventmode:eventmode@127.0.0.1:55484/eventmode_test.
 The test suite resets that database's public schema. Always use a dedicated test database.
 
-## Continuous delivery (disabled by default)
+</details>
+
+<details>
+<summary><strong>Automatic releases (off by default)</strong></summary>
 
 [The release workflow](.github/workflows/release.yml) checks pull requests, pushes to main and manual runs
 after it is pushed to GitHub. It runs lint, application tests, an image build and two release checks
@@ -121,87 +228,24 @@ When ready to publish, configure the following.
 Hosted chat stays disabled unless a model and reachable Ollama endpoint are configured.
 No local .env file or database is included in the release image.
 
-## API
+</details>
 
-JSON under `/api`; errors always look like `{ "error": { "code", "message", "details" } }`. Everything is sample data and
-labelled so. The full endpoint list, data model and business rules are in [CLAUDE.md](CLAUDE.md); decisions made where the
-spec was open are in [docs/questions.md](docs/questions.md).
+<details>
+<summary><strong>Sample data and future plans</strong></summary>
 
-## How it works
-
-```
-packages/engine/src/planner.js   planning engine (pure functions, no DOM, no clock)
-packages/engine/src/rsvp.js      RSVP simulation and aggregation
-packages/engine/data/            sample kitchens, packages, prices, meal slots, event templates
-apps/api/                        Fastify API: auth, events, plans, RSVP, orders, tracking, budget, surplus
-apps/api/migrations/             plain SQL, applied in order
-apps/web/                        the page (index.html, js/app.js), the public RSVP page, js/api.js client
-scripts/serve.js                 zero-dependency static server for `npm start` (the offline demo)
-Dockerfile, render.yaml          one-image deploy
-```
-
-The engine runs in this order, each step a separate, tested function:
-
-1. **`computeDemand`**: meals per slot = invited × turnout for that slot, plus a 5% buffer. Allergy-safe meals are carved
-   out first; the rest is split by diet with the largest-remainder method so the numbers always add up.
-2. **`allocate`**: for each demand line, finds eligible packages (right slot and diet, no listed allergen, eco rule,
-   kitchen can meet the lead time, not left out by the organiser). Each option gets a score from price fit against
-   that slot's share of the budget, rating, on-time rate, distance and eco packaging. Scarce lines (allergy groups,
-   lines with few options) are filled first, greedily, within each kitchen's per-slot capacity. Using a kitchen already
-   in the slot gets a small bonus, so orders consolidate. If no same-diet meal fits, a compatible diet is used
-   (for example a vegan meal for a veg eater), and the plan says so.
-3. **`priceOrders`**: groups lines into one order per kitchen per slot, applies the kitchen's bulk discount tier,
-   an optional campus rewards discount, delivery per trip (150 meals per trip) and 5% GST.
-4. **`buildSchedule`**: works back from serving time: arrive 20 minutes early, stagger trips 10 minutes apart, leave
-   after cooking with travel time from distance.
-5. **`backups`, `savingsIdeas`, `budgetSummary`, `surplusPlan`**: backup kitchens for often-late ones, cheaper swaps
-   with the same rules, the funding split, and spare meals for a food rescue partner.
-
-Everything is plain JavaScript modules in the browser. The engine has no dependencies and could move unchanged into
-a Node service behind Swiggy's real restaurant and logistics APIs.
-
-## What a real version would add
-
-- Live menus, prices and kitchen capacity from Swiggy's partner data, and real rider allocation.
-- Payment collection from attendees through the app, and GST invoices from each kitchen.
-- Organiser verification through the college (club or department), and approval flows for faculty advisors.
-- Learning from past events: real turnout and leftovers per event type to tune the buffer.
-
-## Assumptions in the prototype
-
-- All restaurants, prices, ratings, capacities, on-time rates and rescue partners are invented.
+- The planning catalogue uses fictional restaurants, prices, ratings, capacities, on-time rates and rescue partners.
 - The campus rewards discount is an adjustable assumption, set to 0 by default.
 - Delivery fees (₹40 per trip plus ₹12 per km), 150 meals per trip and travel time (3 minutes per km plus 8) are rough estimates.
 
-## Local copilot, delivery map and analytics
+### What we’d like to add
 
-Run Ollama locally, download the model with `ollama pull qwen2.5:0.5b` and set
-`OLLAMA_MODEL=qwen2.5:0.5b` in the API's environment before startup. Leave it empty to disable chat.
-The API connects to Ollama on 127.0.0.1:11434 and requests CPU inference. Compose uses host.docker.internal to reach a local Ollama service. A container has its own loopback
-interface, so the default configuration assumes the API runs directly on the host.
+- Check current prices, kitchen availability and delivery options before ordering.
+- Support attendee payments and kitchen invoices.
+- Add college verification and faculty approvals for organisers.
+- Use past attendance and leftovers to decide how many extra meals to prepare.
 
-- Use **Try the demo** or sign in, then open **Chat**. The model receives a base-plan summary and up to
-  three previous questions and answers. Chat is advisory. **Plan** still uses the local parser and
-  deterministic planner. Review suggestions before changing an event.
-- On **Event day**, move the simulation clock and select a numbered kitchen or specific delivery batch.
-  Positions are interpolated on a schematic campus map. The tracker does not collect rider GPS data.
-- **Analytics** combines planned meals, scans, extra boxes and supplies. Download the CSV for a per-meal
-  breakdown. Unclaimed meals include future servings. A pickup request does not verify a donation.
+</details>
 
-## Swiggy Food MCP
-
-Open [Swiggy Food](http://localhost:8080/#swiggy) in the API-served app. Sign in as an organiser or choose
-**Try the demo**. Use **Explore sample menus** for the local MCP server or **Connect Swiggy** for the official
-[Food MCP service](https://mcp.swiggy.com/builders/docs/reference/protocol/).
-
-The backend uses the MCP SDK, dynamic registration and OAuth with PKCE. The default callback is
-`http://localhost:8080/api/swiggy/callback`. Set SWIGGY_ORIGIN to the exact externally visible origin
-without a trailing slash when the port changes. The callback must be accepted by Swiggy. Authorise only
-on Swiggy's own page. Tokens are kept in server memory for the organiser session, expire locally after
-one hour and are discarded on disconnect, logout or restart. Disconnect clears local access only.
-
-Select **Load saved addresses**, choose a delivery address, search a restaurant or cuisine, then open a menu.
-The only supported tools are get_addresses, search_restaurants and get_restaurant_menu. The sample server
-uses the same MCP client with an in-memory transport and the sample kitchens. Confirm the rupee unit price
-for live dishes before comparing with planned servings. Prices exclude fees, taxes and discounts. Menu data
-does not establish bulk capacity or allergy handling. This comparison never changes a cart, order or plan.
+<p align="center">
+  <img src="docs/license-status.svg" alt="No license specified">
+</p>

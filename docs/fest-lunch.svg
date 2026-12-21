@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="230" viewBox="0 0 800 230" role="img"><title>Festival lunch estimate</title>
+<style>
+text{font-family:"Segoe UI",Arial,sans-serif;fill:#fff7ef;font-weight:700;font-size:21px}
+.value{font-size:40px}.small{font-size:17px;fill:#e5d7cf;font-weight:500}
+@media(prefers-reduced-motion:no-preference){
+.fill{animation:grow 1.4s ease-out both;transform-origin:38px 0}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
+</style>
+<rect width="800" height="230" rx="22" fill="#201c23"/>
+<g text-anchor="middle">
+<text class="value" x="140" y="64">680</text><text class="small" x="140" y="94">Guests at 85% turnout</text>
+<text x="270" y="65" style="fill:#ff9359;font-size:32px">+</text>
+<text class="value" x="395" y="64">34</text><text class="small" x="395" y="94">Spare lunches</text>
+<text x="520" y="65" style="fill:#ff9359;font-size:32px">=</text>
+<text class="value" x="657" y="64" style="fill:#ff9359">714</text><text class="small" x="657" y="94">Meals to order</text>
+</g>
+<path d="M38 121h724" stroke="#493b41"/>
+<text x="38" y="161">₹99,506 <tspan class="small">of ₹1,20,000</tspan></text>
+<text x="762" y="161" text-anchor="end" style="fill:#95dfb6">₹20,494 left</text>
+<rect x="38" y="181" width="724" height="13" rx="6.5" fill="#51454b"/>
+<rect class="fill" x="38" y="181" width="600.35" height="13" rx="6.5" fill="#ff803e"/>
+</svg>

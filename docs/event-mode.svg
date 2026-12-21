@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="148" viewBox="0 0 800 148" role="img" aria-labelledby="title">
+  <title id="title">Event Mode · Campus meal planning</title>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700 }
+    @media (prefers-reduced-motion: no-preference) {
+      .steam { animation: rise 2.8s ease-in-out infinite; }
+      .second { animation-delay: -.9s }
+      .third { animation-delay: -1.8s }
+      .spark { transform-origin: 585px 44px; animation: glint 4s ease-in-out infinite }
+      @keyframes rise { 50% { transform: translateY(-6px); opacity: .45 } }
+      @keyframes glint { 0%,60% {transform:scale(1)} 78% {transform:rotate(45deg) scale(1.3)} 100% {transform:rotate(90deg)} }
+    }
+  </style>
+  <rect width="800" height="148" rx="24" fill="#201c23"/>
+  <g fill="none" stroke="#ff762d" stroke-width="2" opacity=".25">
+    <circle cx="0" cy="148" r="86"/><circle cx="0" cy="148" r="108"/><circle cx="0" cy="148" r="130"/>
+    <circle cx="800" cy="0" r="86"/><circle cx="800" cy="0" r="108"/><circle cx="800" cy="0" r="130"/>
+  </g>
+  <g stroke="#ff803e" stroke-width="4" stroke-linecap="round" fill="none">
+    <path class="steam" d="M217 64q-6-5 0-11t0-10"/>
+    <path class="steam second" d="M231 64q-6-5 0-11t0-10"/>
+    <path class="steam third" d="M245 64q-6-5 0-11t0-10"/>
+    <path d="M202 74h58q-3 25-29 25t-29-25Z" fill="#ff803e"/>
+    <path d="M216 106h30"/>
+  </g>
+  <text x="282" y="92" font-size="54" letter-spacing="-2" fill="#fff9f5">Event <tspan fill="#ff803e">Mode</tspan></text>
+  <path class="spark" fill="#ffc693" d="M585 32q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12Z"/>
+</svg>

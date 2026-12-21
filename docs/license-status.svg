@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="30" viewBox="0 0 222 30" role="img" aria-label="License status: No license specified">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .pulse { transform-origin: 15px 15px; animation: pulse 3s ease-out infinite }
+      @keyframes pulse { 0% {opacity:.8} 65%,100% {transform:scale(2.2);opacity:0} }
+    }
+  </style>
+  <rect width="222" height="30" rx="15" fill="#332a29"/>
+  <circle class="pulse" cx="15" cy="15" r="4" fill="none" stroke="#ff884e"/>
+  <circle cx="15" cy="15" r="3" fill="#ff884e"/>
+  <text x="28" y="19.5" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#ffc19e">License</text>
+  <path d="M82 8v14" stroke="#79665f"/>
+  <text x="94" y="19.5" font-family="Arial,sans-serif" font-size="12" fill="white">No license specified</text>
+</svg>
