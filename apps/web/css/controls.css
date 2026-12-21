@@ -1,0 +1,167 @@
+/* Shared controls for the organiser, attendee and kitchen views. */
+:root {
+  --control-height: 44px;
+  --control-radius: 10px;
+  --control-line: #cbd1da;
+  --action: #bf3900;
+  --action-hover: #a43200;
+  --action-soft: #fff3eb;
+  --focus-ring: #ffe0cc;
+}
+
+body :is(.btn, .btn.small, .btn.ghost, .btn.dark, .my-events, .filters button, #copilot button) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--control-height);
+  padding: 10px 15px;
+  border-radius: var(--control-radius);
+  font: 700 14px/1.35 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body .btn:not(.ghost, .dark, :disabled) {
+  background: var(--action);
+  color: white;
+}
+body .btn.ghost:not(.action-link) {
+  background: white;
+  color: var(--deep);
+  border: 1px solid var(--control-line);
+}
+body .btn.dark { background: var(--deep); color: white; }
+body .btn.small, body .my-events { padding-inline: 12px; }
+body .btn:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: #606979;
+  background: #edf0f4;
+  border: 1px solid #dfe3ea;
+  box-shadow: none;
+}
+body .btn:is(#cancel-orders, #clear-rsvp, [data-revoke="true"]) {
+  color: #a12b28;
+  border-color: #f0c8c5;
+}
+body :is(.btn, #copilot button):hover { filter: none; }
+@media (hover: hover) {
+  body .btn:not(.ghost, .dark, :disabled):hover { background: var(--action-hover); }
+  body .btn.ghost:not(:disabled):hover {
+    background: var(--action-soft);
+    color: #953000;
+    border-color: #eea47b;
+  }
+  body .btn.dark:not(:disabled):hover, #copilot button:not(#ask):hover { background: #353e4e; }
+  #copilot #ask:not([aria-expanded="true"]):hover { background: #ffdbbf; }
+  body .btn:is(#cancel-orders, #clear-rsvp, [data-revoke="true"]):hover {
+    background: #fff0ee;
+    border-color: #df9691;
+    color: #922522;
+  }
+}
+
+body :is(input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], #brief), select) {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--control-radius);
+  background-color: white;
+  color: var(--deep);
+  font: 500 15px/1.4 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+body select { cursor: pointer; }
+body input::placeholder { color: #697387; opacity: 1; }
+body :is(input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], #brief), select):focus {
+  border-color: var(--action);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+body :is(input[type="checkbox"], input[type="radio"]) {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--action);
+  cursor: pointer;
+}
+body :is(.slot, .check, .radios label) { cursor: pointer; min-height: 44px; }
+body .radios label:has(:checked) { background: var(--action-soft); border-color: #ef9c69; }
+body .slot input[type="time"] { width: 100%; padding-inline: 5px; }
+body .slot { grid-template-columns: auto minmax(0, 1fr) 122px; }
+body #brief { min-width: 0; min-height: 44px; }
+#copilot:focus-within { box-shadow: 0 0 0 3px #ffffff73; }
+#copilot #brief:focus { outline: none; box-shadow: inset 0 -2px #dd591e; }
+body .tabs a { min-height: 44px; }
+body .tabs { gap: 6px; }
+#pay-form { grid-template-columns: 1fr 1fr 1fr auto; }
+#pay-form > * { margin: 0; min-width: 0; }
+#operations .pack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 82px;
+  gap: 12px;
+  padding-block: 10px;
+  margin: 0;
+}
+#operations .pack input { width: 100%; text-align: center; }
+#operations .pack b { font-variant-numeric: tabular-nums; }
+#operations :is(#count, #refill, #checkout) { width: 100%; margin-top: 6px; }
+#operations #checkout { margin-top: 16px; }
+#operations .meter { display: grid; grid-template-columns: 6em 1fr 3em; text-align: right; }
+#operations .meter progress { width: 100%; }
+#operations .meter + label { margin-top: 20px; }
+body :is(.actions, .food-actions, .share, .dlg-actions) { gap: 10px; flex-wrap: wrap; }
+body .btn.action-link { min-height: 44px; }
+body :is(.card, .deskhead, .lineup, .food-panel) { min-width: 0; }
+body :is(#question, #where, #arrived, #qty) { width: 100%; }
+body :is(.deskhead, .route-title) { flex-wrap: wrap; gap: 12px; }
+body :is(.deskhead, .route-title) label { margin: 0; }
+body .clock-entry .btn { min-height: 48px; }
+@media (max-width: 900px) {
+  #pay-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body .tabs a { padding-inline: 4px; white-space: normal; text-align: center; }
+}
+@media (max-width: 640px) {
+  body .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], #clock-time), select) {
+    font-size: 16px;
+  }
+  body #copilot button { padding-inline: 10px; }
+  body #brief { padding-inline: 8px; }
+  body .actions .btn, body .share .btn, body .dlg-actions .btn { flex: 1 1 125px; }
+  body .btn.action-link, body #pickup, body #follow, body .job button[data-kitchen] { width: 100%; }
+  body .pack { font-size: 13px; }
+  body .deskhead > label { width: 100%; }
+}
+@media (max-width: 380px) {
+  #pay-form { grid-template-columns: 1fr; }
+  body .slot { grid-template-columns: auto minmax(0, 1fr); }
+  body .slot input[type="time"] { grid-column: 2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body :is(.btn, select, input, .my-events, .tabs a) {
+    transition: background-color 150ms, border-color 150ms, box-shadow 150ms, color 150ms;
+  }
+}
+body .chip {
+  padding: 2px 3px 2px 12px;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+body .chip button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+  color: #545d6c;
+}
+body .chip button:hover, body .chip button:focus-visible {
+  color: #972421;
+  background: #ffe3df;
+}

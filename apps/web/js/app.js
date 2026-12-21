@@ -21,7 +21,7 @@ import { advisor } from './advisor.js';
 import { routeMap, bindMap } from './routes.js';
 import { hub } from './hub.js';
 import { desk } from './desk.js';
-import { interpret } from './copilot.js';
+import { animateExamples, interpret } from './copilot.js';
 import { api, apiBase, ApiError, detect } from './api.js';
 
 {
@@ -443,6 +443,22 @@ import { api, apiBase, ApiError, detect } from './api.js';
       <div class="card actions"><span>Summary for the college accounts office, ready for reimbursement.</span><button type="button" class="btn ghost" id="copy-acc">Copy summary</button>${mode === 'api' ? '<button type="button" class="btn ghost" id="dl-acc">Download CSV</button>' : ''}</div>`;
   }
 
+  const timeValue = minutes => new Date(minutes * 60000).toISOString().slice(11, 16);
+
+  function clockCard(lo, hi, now, late) {
+    return `<form class="card clock" id="clock-form">
+      <div class="clock-row">
+        <div><label for="clock-time">Event time</label>
+          <span id="clock-window">${fmtTime(lo)} – ${fmtTime(hi)}</span></div>
+        <div class="clock-entry">
+          <input id="clock-time" type="time" required value="${timeValue(now)}" aria-describedby="clock-window">
+          <button class="btn" type="submit">Set time</button>
+        </div>
+      </div>
+      <input type="range" aria-label="Event time slider" aria-valuetext="${fmtTime(now)}" id="clock" min="${lo}" max="${hi}" step="1" value="${now}">
+      <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${late ? ' checked' : ''}> Simulate a late kitchen</label></form>`;
+  }
+
   function viewDay() {
     if (mode === 'api' && state.confirmed && tracking) return viewDayApi();
     const s = plan.schedule;
@@ -487,9 +503,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
       : '';
     const sp = plan.surplus;
     return `<p class="lead">${state.confirmed ? 'Live delivery tracker' : 'Delivery plan'} <span class="hint" style="font-size:15px;font-weight:500">${state.confirmed ? '(simulated)' : '· confirm orders on the Meal plan tab to go live'}</span></p>
-      <div class="card clock"><label for="clock">Move the clock through the event day</label><b>${fmtTime(now)}</b>
-        <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
-        <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${state.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
+      ${clockCard(lo, hi, now, state.lateSim)}
       ${routeMap(rows, state)}${lateAlert}
       <div class="card">${rows
         .map(
@@ -593,9 +607,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
           .join('')}</ul></div>`
       : '';
     return `<p class="lead">Live delivery tracker <span class="hint" style="font-size:15px;font-weight:500">(simulated, updates live)</span></p>
-      <div class="card clock"><label for="clock">Move the clock through the event day</label><b id="clock-label">${fmtTime(now)}</b>
-        <input type="range" id="clock" min="${lo}" max="${hi}" step="5" value="${now}">
-        <label class="check" style="margin:0"><input type="checkbox" id="late-sim"${tracking.lateSim ? ' checked' : ''}> Simulate a late kitchen</label></div>
+      ${clockCard(lo, hi, now, tracking.lateSim)}
       ${routeMap(rows, state)}${lateAlert}
       <div class="card">${rows
         .map(
@@ -983,6 +995,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
 
   // ---------- events ----------
   function bind() {
+    animateExamples($('brief'));
     bindMap($('view'));
     if (window.qrcode)
       window.setInterval(() => {
@@ -994,14 +1007,21 @@ import { api, apiBase, ApiError, detect } from './api.js';
     };
     $('copilot').onsubmit = ev => {
       ev.preventDefault();
-      const patch = interpret($('brief').value);
+      const patch = interpret($('brief').value, state.event.headcount);
       if (!Object.keys(patch).length) return toast('Try “Hackathon for 500, ₹1.5 lakh, lunch and dinner”');
       const e = state.event;
       const draft = { ...e, ...patch, slotTurnout: null };
       const preview = planEvent(draft, RESTAURANTS, RESCUE_PARTNERS, new Date());
       dialog(
         'Review your meal plan',
-        `<p>${esc(draft.name)} · ${draft.headcount} invited · ${inr(draft.budget)} budget</p><p>${draft.slots.map(slotLabel).join(' · ')}${patch.diet ? ' · All vegetarian' : ''}</p><b>${preview.totals.meals} meals · ${inr(preview.totals.total)}</b><p>Local classifier and planner. Check the date, diet and allergy settings retained from your current event. This updates the current event and resets per-meal turnout.${state.confirmed ? ' Confirmed orders will be cancelled.' : ''}</p>`,
+        `<p>${esc(draft.name)} · ${draft.headcount} invited · ${draft.turnoutPct}% turnout · ${inr(draft.budget)} budget</p><p>${draft.slots.map(slotLabel).join(' · ')}${Object.entries(
+          draft.diet,
+        )
+          .filter(([, pct]) => pct)
+          .map(([diet, pct]) => ` · ${pct}% ${diet === 'nonveg' ? 'non-veg' : diet}`)
+          .join(
+            '',
+          )}</p><b>${preview.totals.meals} meals · ${inr(preview.totals.total)}</b><p>Local classifier and planner. Check the date, diet and allergy settings retained from your current event. This updates the current event and resets per-meal turnout.${state.confirmed ? ' Confirmed orders will be cancelled.' : ''}</p>`,
         'Apply plan',
         () => {
           if (state.event !== e) return;
@@ -1010,6 +1030,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
           location.hash = 'plan';
           changed();
           $('brief').value = '';
+          $('brief').dispatchEvent(new window.Event('input'));
         },
       );
     };
@@ -1243,13 +1264,12 @@ import { api, apiBase, ApiError, detect } from './api.js';
       }
     });
     $('view').addEventListener('input', ev => {
+      if (ev.target.id === 'clock-time') ev.target.setCustomValidity('');
       if (ev.target.id === 'clock') {
-        if (mode === 'api' && tracking) {
-          $('clock-label').textContent = fmtTime(Number(ev.target.value)); // the server is asked on release
-          return;
-        }
-        state.clock = Number(ev.target.value);
-        render();
+        const minutes = Number(ev.target.value);
+        $('clock-time').setCustomValidity('');
+        $('clock-time').value = timeValue(minutes);
+        ev.target.setAttribute('aria-valuetext', fmtTime(minutes));
       }
       if (ev.target.id === 'late-sim') {
         if (mode === 'api' && tracking) {
@@ -1268,7 +1288,12 @@ import { api, apiBase, ApiError, detect } from './api.js';
       }
     });
     $('view').addEventListener('change', ev => {
-      if (ev.target.id !== 'clock' || mode !== 'api' || !tracking) return;
+      if (ev.target.id !== 'clock') return;
+      if (mode !== 'api' || !tracking) {
+        state.clock = Number(ev.target.value);
+        render();
+        return;
+      }
       api
         .post(`/api/events/${state.event.id}/sim/clock`, { at: isoOf(Number(ev.target.value)) })
         .then(t => {
@@ -1278,6 +1303,24 @@ import { api, apiBase, ApiError, detect } from './api.js';
         .catch(fail);
     });
     $('view').addEventListener('submit', ev => {
+      if (ev.target.id === 'clock-form') {
+        ev.preventDefault();
+        const field = $('clock-time');
+        const slider = $('clock');
+        const lo = Number(slider.min);
+        const hi = Number(slider.max);
+        // Resolve a wall-clock time against the event window, including midnight snacks.
+        const minute = field.valueAsNumber / 60000;
+        const at = minute + 1440 * Math.ceil((lo - minute) / 1440);
+        if (!Number.isInteger(at) || at > hi) {
+          field.setCustomValidity(`Choose a time between ${fmtTime(lo)} and ${fmtTime(hi)}.`);
+          field.reportValidity();
+          return;
+        }
+        slider.value = String(at);
+        slider.dispatchEvent(new window.Event('change', { bubbles: true }));
+        return;
+      }
       if (ev.target.id === 'pay-form') {
         ev.preventDefault();
         api

@@ -149,6 +149,15 @@ try {
   click($('dlg-ok'));
   await eventually(() => /Live delivery tracker/.test(view()) && $('clock'), 'confirmed again');
 
+  // Enter a minute between slider presets and wait for the server-rendered clock.
+  const typedMinute = Number($('clock').min) + 7;
+  $('clock-time').value = new Date(typedMinute * 60000).toISOString().slice(11, 16);
+  const originalClock = $('clock');
+  click($('clock-form').querySelector('button'));
+  await eventually(
+    () => $('clock') !== originalClock && Number($('clock').value) === typedMinute,
+    'typed clock time saved',
+  );
   // tracker: move the clock and flip the late switch
   $('clock').value = $('clock').max;
   fire($('clock'), 'change');

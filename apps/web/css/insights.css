@@ -181,3 +181,151 @@
     animation: enter 0.2s ease-out;
   }
 }
+
+/* Event tools */
+.tabs {
+  gap: 6px;
+  padding: 6px;
+  background: #eceef2;
+  border: 0;
+  border-radius: 14px;
+}
+.tabs a, .tabs a[aria-selected='true'] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 0 auto;
+  padding: 10px 12px;
+  min-height: 42px;
+  border: 1px solid #dee1e7;
+  border-radius: 9px;
+  background: white;
+  color: #394153;
+  font-size: 13px;
+}
+.tabs a[aria-selected='true'] {
+  background: #b83700;
+  border-color: #b83700;
+  color: white;
+}
+.tabs a[aria-selected='true']::after { display:none }
+.tabs a:focus-visible {outline-offset:-3px}
+.btn.ghost.action-link {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  text-decoration:none;
+  background:#fff4eb;
+  border-color:#ffc49f;
+  color:#963100;
+  padding:9px 14px;
+  margin:4px 0;
+}
+.btn.ghost:not(:disabled):hover, .tabs a[aria-selected='false']:hover, .btn.ghost.action-link:hover {
+  background:#ffeadb;
+  border-color:#ed844b;
+  color:#822a00;
+}
+.btn:not(:disabled):active, .tabs a:active { box-shadow:inset 0 2px 4px #1c27342b }
+.clock-row, .clock-entry {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.clock-row { justify-content:space-between }
+.clock-row label {font-size:16px;font-weight:800;color:var(--ink)}
+#clock-window {display:block;font-size:13px;color:#596275;margin-top:4px}
+#clock-time {
+  width: 9em;
+  max-width:100%;
+  min-height:48px;
+  border:1px solid #bfc5cf;
+  border-radius:10px;
+  background:white;
+  font-size:18px;
+  font-weight:750;
+  font-variant-numeric:tabular-nums;
+  padding:6px 10px;
+  color:var(--deep);
+}
+.clock-entry .btn { min-height:48px; background:#b83700 }
+.clock-entry .btn:hover {background:#982e00}
+.clock input[type=range] {cursor:pointer;margin:0}
+@media(max-width:640px){
+  .tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .tabs a,.tabs a[aria-selected='true'] {padding:7px 3px;text-align:center}
+  .clock-entry {width:100%}
+  .clock-entry .btn {flex:1;padding-inline:10px}
+  #clock-time {flex:1 1 140px;min-width:0}
+}
+
+/* Guest pass and meal counter */
+.pass-tools {align-items:start}
+.pass-tools .card {min-width:0}
+.pass-tools .card p {margin:6px 0 20px;color:#596275;font-size:14px;line-height:1.55}
+.counter-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#operations .counter-heading h3 {margin:0}
+.counter-heading span {
+  background:#e5f6ed;color:#176444;border-radius:20px;padding:6px 11px;
+  font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.pass-tools label {display:block;font-size:14px;font-weight:700;color:var(--ink)}
+.pass-tools input:is(#guest,#token) {
+  display:block;box-sizing:border-box;width:100%;min-width:0;height:48px;
+  margin:8px 0 14px;padding:0 14px;background:white;border:1px solid #bfc5cf;
+  border-radius:10px;color:var(--ink);font:inherit;font-size:16px;font-weight:500;
+}
+.pass-tools input:is(#guest,#token):focus {
+  border-color:#c34008;outline:3px solid #ffe3d2;outline-offset:1px;
+}
+.pass-tools :is(#issue,#scan,#redeem) {
+  width:100%;display:flex;align-items:center;justify-content:center;gap:9px;
+  min-height:48px;margin:0;border-radius:10px;
+}
+.pass-tools :is(#issue,#redeem) {background:#c53b00;color:white}
+.pass-tools :is(#issue,#redeem):hover {background:#a33100}
+.pass-tools #scan {border-color:#c8ced7}
+.pass-tools #camera {border-radius:12px;margin-bottom:12px}
+.pass-divider {
+  display:flex;gap:12px;align-items:center;margin:16px 0;
+  color:#626b79;font-size:13px;font-weight:600;
+}
+.pass-divider::before,.pass-divider::after {content:'';height:1px;background:var(--line);flex:1}
+
+#copilot label[for="brief"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: text;
+}
+.copilot-star {
+  display: inline-block;
+  line-height: 1;
+  color: #d64608;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #copilot:not(:focus-within) .copilot-star {
+    animation: copilot-twinkle 5s ease-in-out infinite;
+  }
+  @supports (background-clip: text) {
+    #copilot:not(:focus-within) .copilot-name {
+      background: linear-gradient(110deg, #ac3500 40%, #ed610a 50%, #ac3500 60%) 100% 50% / 300% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: copilot-glint 5s ease-in-out infinite;
+    }
+  }
+  @keyframes copilot-twinkle {
+    0% { transform: rotate(0); }
+    12% { transform: scale(1.22) rotate(40deg); }
+    25%, 100% { transform: rotate(90deg); }
+  }
+  @keyframes copilot-glint {
+    0%, 10% { background-position: 100% 50%; }
+    42%, 100% { background-position: 0% 50%; }
+  }
+}
+@media (forced-colors: active) {
+  #copilot:not(:focus-within) .copilot-name { color: CanvasText; background: none; }
+}

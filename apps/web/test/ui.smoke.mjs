@@ -4,6 +4,17 @@ import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
+import { interpret } from '../js/copilot.js';
+
+const festBrief = interpret(
+  'Plan lunch for 800 students at a college tech fest with a budget of ₹120 per person. Include 70% vegetarian and 30% non-vegetarian meals.',
+);
+assert.equal(festBrief.budget, 96000);
+assert.deepEqual(festBrief.diet, { veg: 70, nonveg: 30, jain: 0, vegan: 0 });
+assert.deepEqual(festBrief.slots, ['lunch']);
+assert.equal(interpret('₹120 per head', 800).budget, 96000);
+assert.equal(interpret('₹120 total', 800).budget, 120);
+
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(
   /<script type="(module|importmap)"[^>]*>[\s\S]*?<\/script>/g,
   '',
@@ -88,9 +99,15 @@ click($('confirm'));
 ok(!$('dialog').hidden, 'confirm dialog opens');
 click($('dlg-ok'));
 ok(window.location.hash === '#event-day' && /Live delivery tracker/.test(view()), 'orders confirmed, tracker live');
+const targetMinute = Number($('clock').min) + 7;
+$('clock-time').value = new Date(targetMinute * 60000).toISOString().slice(11, 16);
+click($('clock-form').querySelector('button'));
+assert.equal(Number($('clock').value), targetMinute);
 const clock = $('clock');
 clock.value = clock.max;
 clock.dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal($('clock-time').value, new Date(Number(clock.max) * 60000).toISOString().slice(11, 16));
+clock.dispatchEvent(new window.Event('change', { bubbles: true }));
 ok(/Delivered|Arrived late/.test(view()) && !/On the way/.test(view()), 'all trips delivered at end of day');
 $('late-sim').checked = true;
 $('late-sim').dispatchEvent(new window.Event('input', { bubbles: true }));

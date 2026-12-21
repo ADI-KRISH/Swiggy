@@ -38,13 +38,13 @@ export function insights(root, state, plan, data, prefix) {
     .join('')}</div>
 <div class="grid2 insights"><article class="card"><h3>Meal distribution</h3><p class="hint">Collected · planned including top-ups</p>
 ${rows.map(r => `<div class="series"><div><b>${esc(slotLabel(r.slot))}</b><span>${r.served} / ${r.boxes}</span></div><div class="bar-base" style="width:${(100 * r.boxes) / maximum}%"><div style="width:${Math.min(100, (100 * r.served) / (r.boxes || 1))}%"></div></div></div>`).join('')}
-<a href="#passes">Open meal counter →</a></article>
+<a class="btn ghost action-link" href="#passes">Open meal counter →</a></article>
 <article class="card"><h3>Surplus and rescue</h3><div class="collection"><div style="--portion:${Math.min(pct, 100)}%"><b>${pct}%</b></div><p>Collected so far<br><strong>${remaining} unclaimed</strong></p></div>
 <p>${surplus.meals} planned spare meals (about ${surplus.kg} kg). Unclaimed meals include upcoming slots and are not measured waste.</p>
-<b>${state.pickup ? 'Pickup requested · simulation' : 'No pickup requested'}</b><p class="hint">${surplus.partner ? 'Suggested partner · ' + esc(surplus.partner.name) : 'No partner matched yet'}</p><a href="#event-day">View pickup options →</a></article>
+<b>${state.pickup ? 'Pickup requested · simulation' : 'No pickup requested'}</b><p class="hint">${surplus.partner ? 'Suggested partner · ' + esc(surplus.partner.name) : 'No partner matched yet'}</p><a class="btn ghost action-link" href="#event-day">View pickup options →</a></article>
 <article class="card"><h3>Where the budget goes</h3>${[...rows.map(r => [slotLabel(r.slot), r.cost]), ['Supplies', supplies]].map(([k, n]) => `<div class="series"><div><b>${esc(k)}</b><span>${money(n)}</span></div><div class="bar-base"><div class="orange" style="width:${(100 * n) / (cost || 1)}%"></div></div></div>`).join('')}<small>Includes emergency orders · ${money(plan.totals.discount + plan.totals.rewards)} in base plan savings</small></article>
 <article class="card"><h3>Attendance signals</h3><p>${state.responses.length} RSVPs · ${state.event.headcount} invited</p>
-${rows.map(r => `<div class="lineup"><b>${slotLabel(r.slot)}</b><span>${state.responses.filter(x => x.attend?.[r.slot]).length} RSVPs · ${data.meals[r.slot]?.arrivals || '—'} on site</span></div>`).join('')}<p><a href="#command">Adjust attendance →</a></p></article></div>`;
+${rows.map(r => `<div class="lineup"><b>${slotLabel(r.slot)}</b><span>${state.responses.filter(x => x.attend?.[r.slot]).length} RSVPs · ${data.meals[r.slot]?.arrivals || '—'} on site</span></div>`).join('')}<p><a class="btn ghost action-link" href="#command">Adjust attendance →</a></p></article></div>`;
   document.getElementById('export-report').onclick = () => {
     const lines = [
       ['Meal', 'Planned incl top-ups', 'Collected', 'Unclaimed', 'Cost INR'],

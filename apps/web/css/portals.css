@@ -31,13 +31,27 @@ select {
   font-size: 14px;
 }
 .my-events {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #f4f5f7;
+  border: 1px solid #ffc4a3;
+  background: #fff6ef;
+  color: #a63500;
+  box-shadow: 0 2px 3px #9631000a;
+}
+.my-events svg {
+  flex: none;
+  color: #d64608;
 }
 .my-events:hover,
 .my-events[aria-current='page'] {
-  background: #ffede4;
+  border-color: #f28c55;
+  background: #ffe8d9;
   color: #b63400;
 }
 .top-in {

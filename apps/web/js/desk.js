@@ -93,7 +93,7 @@ export function desk({ dialog, toast, save, esc, loadResponses }) {
     }
     const options = `<label>Meal<select id="meal">${e.slots.map(s => `<option value="${s}" ${s === meal ? 'selected' : ''}>${slotLabel(s)}</option>`).join('')}</select></label>`;
     if (!['supplies', 'budget'].includes(tab) && !meal) {
-      root.innerHTML = '<a href="#plan">Select a meal in the planner first</a>';
+      root.innerHTML = '<a class="btn ghost action-link" href="#plan">Select a meal in the planner first</a>';
       return;
     }
     const m = data.meals[meal] ?? { served: [], extra: 0, arrivals: 0 };
@@ -134,8 +134,8 @@ ${[
   .join('')}
 <label>People on site <input id="arrived" type="number" min="1" value="${m.arrivals || ''}" placeholder="Enter a count"></label><button class="btn ghost" id="count">Update attendance</button></section>
 <section class="card"><h3>Emergency top-up</h3><p>${short ? `Short by ${short} meals` : 'Forecast covered'} · ${m.extra} extra meals ordered</p><label>Extra veg boxes · ₹95 each<input id="qty" type="number" min="1" value="${short || 1}"></label><button class="btn" id="refill">Review top-up</button><p class="hint">Simulated reserve kitchen. Check dietary needs before distributing.</p><hr><b>${money(cost)} of ${money(e.budget)}</b><p>Includes ${money(spend)} in top-ups and supplies.</p></section>
-<section class="card"><h3>Delivery progress</h3><p>${trips.length ? `${delivered} of ${trips.length} trips delivered · ${trips.filter(d => d.status === 'late').length} late` : current.confirmed ? 'Orders confirmed' : 'Awaiting order confirmation'}</p><a href="#event-day">View live tracker →</a></section>
-<section class="card"><h3>Distribution</h3><p>${Object.keys(data.passes).length} passes issued · ${Math.max(0, planned + m.extra - m.served.length)} meals unclaimed</p><a href="#passes">Open meal counter →</a></section></div>`;
+<section class="card"><h3>Delivery progress</h3><p>${trips.length ? `${delivered} of ${trips.length} trips delivered · ${trips.filter(d => d.status === 'late').length} late` : current.confirmed ? 'Orders confirmed' : 'Awaiting order confirmation'}</p><a class="btn ghost action-link" href="#event-day">View live tracker →</a></section>
+<section class="card"><h3>Distribution</h3><p>${Object.keys(data.passes).length} passes issued · ${Math.max(0, planned + m.extra - m.served.length)} meals unclaimed</p><a class="btn ghost action-link" href="#passes">Open meal counter →</a></section></div>`;
       $('count').onclick = () => submit({ type: 'arrivals', slot: meal, qty: +$('arrived').value });
       $('refill').onclick = () => {
         const qty = +$('qty').value;
@@ -144,8 +144,28 @@ ${[
       };
     } else if (tab === 'passes') {
       const code = data.passes[guest];
-      root.innerHTML = `<div class="deskhead"><div><h2>Meal passes</h2>${prefix}</div>${options}</div><div class="grid2"><section class="card"><h3>Guest pass</h3><p>Use the guest’s number on your invite list. One pass covers every meal.</p><label>Guest number · 1–${e.headcount}<input id="guest" type="number" min="1" max="${e.headcount}" value="${guest}"></label><button class="btn" id="issue">Issue or retrieve</button><div id="ticket"></div></section>
-<section class="card"><h3>Collect ${slotLabel(meal).toLowerCase()}</h3><p>${m.served.length} collected · one scan per guest per meal</p><video hidden playsinline muted id="camera"></video><button class="btn ghost" id="scan">Scan with camera</button><label>Or paste the pass code<input id="token" autocomplete="off"></label><button class="btn" id="redeem">Record collection</button></section></div>`;
+      root.innerHTML = `<div class="deskhead"><div><h2>Meal passes</h2>${prefix}</div>${options}</div><div class="grid2 pass-tools"><section class="card"><h3>Guest pass</h3><p>Use the guest’s number on your invite list. One pass covers every meal.</p><label>Guest number · 1–${e.headcount}<input id="guest" type="number" min="1" max="${e.headcount}" value="${guest}"></label><button class="btn" id="issue">Issue or retrieve</button><div id="ticket"></div></section>
+<section class="card counter">
+  <div class="counter-heading">
+    <h3>Collect ${slotLabel(meal).toLowerCase()}</h3>
+    <span>${m.served.length} collected</span>
+  </div>
+  <p>One collection per guest per meal.</p>
+  <video hidden playsinline muted id="camera"></video>
+  <button type="button" class="btn ghost" id="scan">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    <span id="scan-label">Scan with camera</span>
+  </button>
+  <div class="pass-divider">or</div>
+  <form id="collect-pass">
+    <label for="token">Pass code</label>
+    <input id="token" placeholder="Paste or type the pass code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <button class="btn" type="submit" id="redeem">Record collection</button>
+  </form>
+</section></div>`;
       $('issue').onclick = () => submit({ type: 'issue', number: +$('guest').value });
       if (code) {
         const qr = window.qrcode(0, 'M');
@@ -153,9 +173,18 @@ ${[
         qr.make();
         const src = qr.createDataURL(6, 24);
         $('ticket').innerHTML =
-          `<h3>${esc(e.name)} · #${guest}</h3><img alt="Meal pass QR" src="${src}"><code>${code}</code><a href="${src}" download="guest-${guest}.gif">Download QR</a> · ${m.served.includes(String(guest)) ? 'Collected' : 'Ready'}`;
+          `<h3>${esc(e.name)} · #${guest}</h3><img alt="Meal pass QR" src="${src}"><code>${code}</code><a class="btn ghost action-link" href="${src}" download="guest-${guest}.gif">Download QR</a> · ${m.served.includes(String(guest)) ? 'Collected' : 'Ready'}`;
       }
-      $('redeem').onclick = () => submit({ type: 'collect', slot: meal, code: $('token').value.trim() });
+      $('collect-pass').onsubmit = event => {
+        event.preventDefault();
+        const token = $('token');
+        const pass = token.value.trim();
+        if (!pass) {
+          token.focus();
+          return toast('Enter a pass code');
+        }
+        submit({ type: 'collect', slot: meal, code: pass });
+      };
       $('scan').onclick = scan;
     } else {
       root.innerHTML = `<div class="deskhead"><div><h2>Instamart supplies</h2>${prefix}</div></div><div class="grid2"><section class="card"><h3>Emergency supplies</h3>${supplies.map(([label, price], i) => `<label class="pack">${label}<b>₹${price}</b><input aria-label="${label}" type="number" min="0" max="99" value="${cart[i]}"></label>`).join('')}<button class="btn" id="checkout"></button></section><section class="card"><h3>Order history</h3>${
@@ -205,7 +234,7 @@ ${[
     if (stream) {
       stop();
       video.hidden = true;
-      $('scan').textContent = 'Scan with camera';
+      $('scan-label').textContent = 'Scan with camera';
       return;
     }
     try {
@@ -218,7 +247,7 @@ ${[
       video.srcObject = media;
       video.hidden = false;
       await video.play();
-      $('scan').textContent = 'Stop camera';
+      $('scan-label').textContent = 'Stop camera';
       const canvas = document.createElement('canvas'),
         ctx = canvas.getContext('2d', { willReadFrequently: true });
       function frame() {
@@ -234,7 +263,7 @@ ${[
         if (result) {
           stop();
           video.hidden = true;
-          $('scan').textContent = 'Scan with camera';
+          $('scan-label').textContent = 'Scan with camera';
           $('token').value = result.data;
           $('redeem').click();
         } else timer = setTimeout(frame, 250);

@@ -70,7 +70,7 @@ export function hub({ open, flushSync, fail, copyText, runDemo }) {
         const link = owner ? location.origin + '/rsvp.html?t=' + owner.token : '';
         const kitchens = [...new Set(data.orders.map(o => o.kitchen))];
         const share = (url, label) =>
-          `<div class="share"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a><button class="btn ghost small" data-copy="${esc(url)}">Copy link</button></div>`;
+          `<div class="share"><a class="btn ghost action-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a><button class="btn ghost small" data-copy="${esc(url)}">Copy link</button></div>`;
         root.innerHTML = `<div class="deskhead"><h2>Event portals</h2><button id="reload-portals" class="btn ghost small">Refresh</button></div>
 <div class="kitchen-grid"><section class="card"><h3>Attendees</h3><p>${current.confirmed ? 'RSVPs closed. Existing passes remain available.' : 'Share the RSVP link. Guests get their own meal pass after responding.'}</p>
 ${link && !current.confirmed ? share(link, 'Open RSVP') : ''}
