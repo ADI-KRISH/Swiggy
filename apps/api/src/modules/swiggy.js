@@ -126,10 +126,12 @@ export function normalize(tool, result) {
         status: text(r.availabilityStatus),
       })),
     };
+  const cats = data.categories.flatMap(c => c.subcategories || [c]);
   return {
     more: !!data.hasMore,
-    rows: data.categories
-      .flatMap(c => c.subcategories || [c])
+    // Swiggy shows at most 10 dishes per category, so tell the page when a category was cut short.
+    trimmed: cats.some(c => c.hasMoreItems),
+    rows: cats
       .flatMap(c => c.items || [])
       .map(i => ({
         name: text(i.name),

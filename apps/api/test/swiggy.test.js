@@ -38,3 +38,16 @@ test('MCP responses omit phone numbers and support nested menu categories', () =
   assert.equal(m.rows[0].name, 'Rice');
   assert.throws(() => normalize('get_addresses', { isError: true }));
 });
+test('menu flags categories that Swiggy cut at 10 dishes', () => {
+  const m = normalize('get_restaurant_menu', {
+    structuredContent: {
+      data: {
+        categories: [
+          { title: 'Rice', hasMoreItems: true, items: [{ name: 'Biryani', price: 249, hasVariants: true }] },
+        ],
+      },
+    },
+  });
+  assert.equal(m.trimmed, true);
+  assert.deepEqual(m.rows[0], { name: 'Biryani', price: 249, available: true, variants: true });
+});

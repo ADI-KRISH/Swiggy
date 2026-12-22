@@ -37,6 +37,7 @@ export function swiggyFood() {
       origin,
       query = '',
       menu,
+      trimmed = false,
       restaurant,
       slot = state.event.slots[0];
     async function task(fn) {
@@ -133,6 +134,7 @@ ${page > 1 ? '<button id="prev-address" class="btn ghost">Previous addresses</bu
       const result = await read({ tool: 'get_restaurant_menu', addressId, restaurantId: r.id, page });
       restaurant = r;
       menu = result.rows;
+      trimmed = !!result.trimmed;
       $('food-results').innerHTML =
         `<div class="card"><button id="back-food" class="btn ghost small">← Restaurants</button><h3>${esc(restaurant.name)}</h3><p>${sample ? 'Sample menu' : 'Swiggy menu'} · Page ${page}</p>
 <label>Compare for<select id="food-slot">${state.event.slots.map(s => `<option value="${s}" ${slot === s ? 'selected' : ''}>${slotLabel(s)}</option>`).join('')}</select></label>
@@ -149,16 +151,27 @@ ${page > 1 ? '<button id="prev-address" class="btn ghost">Previous addresses</bu
     function compare() {
       const n = plan.demand.find(d => d.slot === slot)?.planned || 0;
       const base = plan.orders.filter(o => o.slot === slot).reduce((sum, o) => sum + o.food, 0);
-      $('dishes').innerHTML = `<p><b>${n} planned servings · ${money(base)} food subtotal</b></p>
-<p class="hint">Estimate for one item per serving, before discounts, tax and delivery. Verify the unit price, bulk availability and dietary needs with the kitchen. Your plan stays unchanged.</p>
+      const avg = n ? base / n : 0;
+      const priceNote = item =>
+        !item.available
+          ? 'Out of stock'
+          : item.price === null
+            ? 'Price unavailable'
+            : (item.variants ? 'From ' : 'Listed price ') +
+              money(item.price) +
+              (item.variants ? ' · options change the price' : '');
+      $('dishes').innerHTML =
+        `<p><b>${n} planned servings · ${money(base)} food subtotal${n ? ' · about ' + money(avg) + ' per serving' : ''}</b></p>
+<p class="hint">Estimate for one item per serving, before discounts, tax and delivery. The unit price is filled in from Swiggy's listing and can be edited. Verify it, bulk availability and dietary needs with the kitchen. Your plan stays unchanged.</p>
+${trimmed ? '<p class="hint">Swiggy shows only the first 10 dishes in each category, so some dishes are not listed here.</p>' : ''}
 ${
   menu
     .map(
       (
         item,
         i,
-      ) => `<div class="lineup"><div><b>${esc(item.name)}</b><div class="hint">${!item.available ? 'Out of stock' : item.price === null ? 'Price unavailable' : sample ? money(item.price) : 'Listed price · ' + esc(item.price)}${item.variants ? ' · variants available' : ''}</div></div>
-${item.available && n ? `<label>Unit price (₹)<input data-cost="${i}" type="number" min="0.01" step="0.01" max="100000" value="${sample ? (item.price ?? '') : ''}" placeholder="Confirm ₹"></label><output id="cost-${i}"></output>` : ''}</div>`,
+      ) => `<div class="lineup"><div><b>${esc(item.name)}</b><div class="hint">${esc(priceNote(item))}</div></div>
+${item.available && n ? `<label>Unit price (₹)<input data-cost="${i}" type="number" min="0.01" step="0.01" max="100000" value="${item.price !== null && !item.variants ? item.price : ''}" placeholder="${item.variants ? 'Enter chosen option ₹' : 'Confirm ₹'}"></label><output id="cost-${i}"></output>` : ''}</div>`,
     )
     .join('') || '<p>No menu items returned.</p>'
 }`;
@@ -166,10 +179,11 @@ ${item.available && n ? `<label>Unit price (₹)<input data-cost="${i}" type="nu
         .querySelectorAll('[data-cost]')
         .forEach(input => {
           input.oninput = () => {
-            const sum = Number(input.value) * n;
+            const unit = Number(input.value),
+              sum = unit * n;
             $('cost-' + input.dataset.cost).textContent =
               input.value && input.validity.valid
-                ? money(sum) + ' · ' + money(Math.abs(sum - base)) + (sum > base ? ' over' : ' under') + ' subtotal'
+                ? `${money(sum)} for ${n} · ${money(Math.abs(unit - avg))} ${unit > avg ? 'above' : 'below'} the plan's per-serving average`
                 : '';
           };
           input.oninput();
