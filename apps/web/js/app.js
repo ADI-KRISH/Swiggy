@@ -33,7 +33,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
     );
   const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
   const dietLabel = id => DIETS.find(d => d.id === id)?.label || id;
-  const STORE = 'event-mode-v1';
+  const STORE = 'event-mode-v2'; // bumped when the sample event was renamed, so older saved copies are not shown
   const tools = ['command', 'passes', 'supplies', 'analytics'];
   const food = swiggyFood();
   const syncChat = advisor(() => ({ state, plan }));
