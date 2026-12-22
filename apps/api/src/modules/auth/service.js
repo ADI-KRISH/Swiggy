@@ -5,9 +5,9 @@ import { conflict, unauthenticated } from '../../errors.js';
 import { createEvent } from '../events/service.js';
 import { planAndStore } from '../plans/service.js';
 import { findEvent } from '../events/repo.js';
+import { DEMO_DOMAIN } from '../../demo.js';
 
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
-const DEMO_DOMAIN = 'demo.eventmode.test';
 export const DEMO_EMAIL = `demo@${DEMO_DOMAIN}`;
 
 const publicOrganiser = r => ({ id: r.id, email: r.email, name: r.name });

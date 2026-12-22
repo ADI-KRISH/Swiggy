@@ -23,3 +23,10 @@ Each item is a product decision the spec left open. The simplest option that kee
    to JSON Schema, so there is no generated OpenAPI document.
 9. **Time zone.** The server sets `TZ=Asia/Kolkata` at start, because the engine reads event dates and serving times as
    wall-clock time. Stored delivery times are exact timestamps (+05:30, no daylight saving).
+
+## Do demo accounts share kitchen capacity?
+
+Real organisers share each kitchen's daily capacity, so two events on one date cannot both book the same meals.
+Throwaway demo accounts only share it with themselves. Every demo login gets the same sample date, so without this
+one judge confirming orders would leave every later judge with meals no kitchen can take. Chosen as the simplest rule
+that keeps the public demo working (see `committedMeals` in `apps/api/src/modules/plans/repo.js`).

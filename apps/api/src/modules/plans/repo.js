@@ -1,4 +1,5 @@
 // @ts-check
+import { DEMO_DOMAIN } from '../../demo.js';
 const toPlan = r => ({
   id: r.id,
   eventId: r.event_id,
@@ -21,10 +22,20 @@ export async function insertPlan(q, eventId, inputs, hash, result) {
   return toPlan(r);
 }
 
-/** Meals already confirmed for each kitchen and slot by OTHER events on the same date. */
+/**
+ * Meals already confirmed for each kitchen and slot by OTHER events on the same date.
+ * Throwaway demo organisers only share capacity with themselves: otherwise one judge confirming the sample
+ * event on the shared sample date would leave every later judge with meals no kitchen can take.
+ */
 export async function committedMeals(q, date, exceptEventId) {
+  const demo = '%@' + DEMO_DOMAIN;
   return q`SELECT o.restaurant_id, o.slot, sum(o.qty)::int AS meals
-    FROM orders o JOIN events e ON e.id = o.event_id
+    FROM orders o
+    JOIN events e ON e.id = o.event_id
+    JOIN organisers other ON other.id = e.organiser_id
+    JOIN events mine ON mine.id = ${exceptEventId}
+    JOIN organisers me ON me.id = mine.organiser_id
     WHERE e.event_date = ${date} AND e.id <> ${exceptEventId} AND o.status <> 'cancelled'
+      AND (other.id = me.id OR (other.email NOT LIKE ${demo} AND me.email NOT LIKE ${demo}))
     GROUP BY o.restaurant_id, o.slot`;
 }

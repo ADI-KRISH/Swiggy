@@ -76,7 +76,10 @@ export function swiggyFood() {
         $('food-connect').onclick = () =>
           task(async () => {
             if (location.origin !== origin) {
-              message.textContent = 'To sign in, open ' + origin + '/#swiggy';
+              // On a hosted copy the server only knows its internal localhost address, so don't send people there.
+              message.textContent = ['localhost', '127.0.0.1'].includes(new URL(origin).hostname)
+                ? 'Swiggy sign-in works only when the app runs on your own computer. Use Explore sample menus here.'
+                : 'To sign in, open ' + origin + '/#swiggy';
               return;
             }
             const { url } = await api.post('/api/swiggy/connect');

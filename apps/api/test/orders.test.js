@@ -211,3 +211,25 @@ test('two events on the same day cannot book more meals than a kitchen can cook'
     assert.ok(v + (full[k] || 0) <= cap, `${k}: ${v} + ${full[k] || 0} > ${cap}`);
   }
 });
+
+test('demo organisers do not use up each other’s kitchen capacity, but real organisers still share it', async () => {
+  const date = nextDay();
+  const unmet = p => p.plan.warnings.filter(w => w.type === 'unmet').length;
+  const demo = async () => {
+    const cookie = (await t.call('POST', '/api/auth/demo')).cookie;
+    const ev = await t.preset(cookie, 'fest', { date });
+    return { cookie, ev };
+  };
+  const a = await demo();
+  assert.equal((await t.confirm(a.cookie, a.ev.id, (await t.plan(a.cookie, a.ev.id)).version)).status, 201);
+  const b = await demo();
+  assert.equal(unmet(await t.plan(b.cookie, b.ev.id)), 0, 'a second demo user still gets a full plan');
+
+  const r1 = await t.organiser();
+  const e1 = await t.preset(r1, 'fest', { date });
+  assert.equal(unmet(await t.plan(r1, e1.id)), 0, 'real organisers are not blocked by demo orders');
+  assert.equal((await t.confirm(r1, e1.id, (await t.plan(r1, e1.id)).version)).status, 201);
+  const r2 = await t.organiser();
+  const e2 = await t.preset(r2, 'fest', { date });
+  assert.ok(unmet(await t.plan(r2, e2.id)) > 0, 'real organisers still share capacity with each other');
+});
