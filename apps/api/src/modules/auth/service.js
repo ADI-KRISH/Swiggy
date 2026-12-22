@@ -24,6 +24,22 @@ export async function signup({ sql }, { email, name, password }) {
   }
 }
 
+// Preserve the organiser ID so shared links, guest passes and responses stay attached.
+export async function keepDemo({ sql }, id, { email, name, password }) {
+  if (email.endsWith('@' + DEMO_DOMAIN)) throw conflict('Use a personal or college email address');
+  const hash = await bcrypt.hash(password, 10);
+  try {
+    const [row] = await sql`UPDATE organisers SET email = ${email}, name = ${name}, password_hash = ${hash}
+      WHERE id = ${id} AND password_hash = '!' AND email LIKE ${'demo-%@' + DEMO_DOMAIN}
+      RETURNING id, email, name`;
+    if (!row) throw conflict('Only a temporary demo can be saved this way');
+    return publicOrganiser(row);
+  } catch (e) {
+    if (e.code === '23505') throw conflict('This email is already registered. Use a different address.');
+    throw e;
+  }
+}
+
 export async function login({ sql }, { email, password }) {
   const [row] = await sql`SELECT * FROM organisers WHERE email = ${email}`;
   // Compare against a dummy hash for unknown emails so timing does not reveal which emails exist.
@@ -40,11 +56,13 @@ export async function me({ sql }, id) {
 
 /**
  * A throwaway organiser with a ready fest event and plan, so judges never sign up and never
- * share state with each other. Old demo accounts are cleaned up on the way.
+ * share state with each other. Never discard an organiser with attendee submissions.
  */
 export async function createDemoSession(ctx) {
   const { sql, now } = ctx;
-  await sql`DELETE FROM organisers WHERE email LIKE ${'%@' + DEMO_DOMAIN} AND email <> ${DEMO_EMAIL} AND created_at < ${new Date(now().getTime() - 24 * 3600 * 1000)}`;
+  await sql`DELETE FROM organisers o WHERE password_hash = '!' AND email LIKE ${'%@' + DEMO_DOMAIN} AND email <> ${DEMO_EMAIL} AND created_at < ${new Date(now().getTime() - 24 * 3600 * 1000)}
+    AND NOT EXISTS (SELECT 1 FROM events e JOIN responses r ON r.event_id = e.id
+      WHERE e.organiser_id = o.id AND NOT r.simulated)`;
   return sql.begin(async tx => {
     const email = `demo-${randomBytes(6).toString('hex')}@${DEMO_DOMAIN}`;
     const [org] =

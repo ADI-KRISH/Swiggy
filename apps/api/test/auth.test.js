@@ -101,6 +101,30 @@ test('demo login gives a ready event with a plan, and each call is a separate or
   assert.equal((await t.call('GET', `/api/events/${a.body.event.id}`, { cookie: b.cookie })).status, 404);
 });
 
+test('live demo RSVPs survive cleanup and conversion to a permanent login', async () => {
+  const demo = await t.call('POST', '/api/auth/demo');
+  const cookie = demo.cookie;
+  const base = '/api/events/' + demo.body.event.id;
+  const link = await t.call('POST', base + '/rsvp-links', { cookie });
+  const url = '/api/rsvp/' + link.body.token;
+  const answer = { name: 'Test', diet: 'veg', noAllergies: true, attend: { lunch: true } };
+  assert.equal((await t.call('POST', url, { body: answer })).status, 201);
+  const empty = await t.call('POST', '/api/auth/demo');
+  await t.sql`UPDATE organisers SET created_at = '2026-12-15' WHERE id IN (${demo.body.organiser.id},${empty.body.organiser.id})`;
+  assert.equal((await t.call('POST', '/api/auth/demo')).status, 201);
+  assert.equal((await t.call('GET', '/api/auth/me', { cookie: empty.cookie })).status, 401);
+  assert.equal((await t.call('GET', base + '/responses', { cookie })).body.responses.length, 1);
+  const body = { name: 'Organiser', email: 'keep@example.org', password: 'test-password' };
+  assert.equal((await t.call('POST', '/api/auth/keep-demo', { body })).status, 401);
+  const saved = await t.call('POST', '/api/auth/keep-demo', { cookie, body });
+  assert.equal(saved.body.organiser.id, demo.body.organiser.id);
+  assert.equal((await t.call('POST', '/api/auth/keep-demo', { cookie, body })).status, 409);
+  assert.equal((await t.call('POST', url, { body: answer })).status, 201);
+  const login = await t.call('POST', '/api/auth/login', { body: { email: body.email, password: body.password } });
+  const rows = await t.call('GET', base + '/responses', { cookie: login.cookie });
+  assert.equal(rows.body.responses.length, 2);
+});
+
 test('auth endpoints are rate limited', async () => {
   const limited = await createTestApp({ RATE_AUTH_MAX: '3' });
   try {

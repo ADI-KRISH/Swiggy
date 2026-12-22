@@ -384,7 +384,9 @@ import { api, apiBase, ApiError, detect } from './api.js';
           .join('')}</tbody></table></div>`
       : '';
     return `<p class="lead">Ask attendees, don't guess</p>
+      ${mode === 'api' && user?.email?.endsWith('@demo.eventmode.test') ? '<div class="card actions"><span>Keep access after your demo login expires.</span><button type="button" class="btn small" id="keep-demo">Keep this event</button></div>' : ''}
       <div class="card actions"><span>RSVP link to share:</span><code>${esc(linkText(e))}</code>${mode === 'api' ? '<button type="button" class="btn ghost small" id="copy-link">Copy link</button>' : ''}
+        ${mode === 'api' ? '<button type="button" class="btn ghost small" id="backup-rsvp">Download private RSVP backup</button>' : ''}
         <button type="button" class="btn dark small" id="sim">Simulate 50 answers</button>
         <button type="button" class="btn ghost small" id="clear-rsvp"${state.responses.length ? '' : ' disabled'}>Clear answers</button></div>
       <div class="grid2">${phone}<div class="view">${stats}</div></div>${table}`;
@@ -715,17 +717,19 @@ import { api, apiBase, ApiError, detect } from './api.js';
 
   async function loadResponses() {
     const owner = state;
+    const all = await fetchResponses(owner.event.id);
+    if (owner === state) owner.responses = all;
+  }
+  async function fetchResponses(eventId) {
     const all = [];
     let cursor;
-    for (let i = 0; i < 10; i++) {
-      const page = await api.get(
-        `/api/events/${owner.event.id}/responses?limit=200${cursor ? `&cursor=${cursor}` : ''}`,
-      );
+    for (let i = 0; i < 101; i++) {
+      const page = await api.get(`/api/events/${eventId}/responses?limit=200${cursor ? `&cursor=${cursor}` : ''}`);
       all.push(...page.responses);
       cursor = page.nextCursor;
-      if (!cursor) break;
+      if (!cursor) return all;
     }
-    if (owner === state) owner.responses = all;
+    throw Error('Unable to load all responses. Please retry.');
   }
   async function loadLink() {
     const id = state.event.id;
@@ -844,7 +848,8 @@ import { api, apiBase, ApiError, detect } from './api.js';
     }
   }
 
-  function signInDialog() {
+  function signInDialog(keep = false) {
+    keep = keep === true;
     dialog(
       'Welcome back',
       `<form id="auth-form">
@@ -877,9 +882,16 @@ import { api, apiBase, ApiError, detect } from './api.js';
           const body = creating
             ? { email, password, name: $('au-name').value.trim() || email.split('@')[0] }
             : { email, password };
-          const { organiser } = await api.post(creating ? '/api/auth/signup' : '/api/auth/login', body);
+          const { organiser } = await api.post(
+            keep ? '/api/auth/keep-demo' : creating ? '/api/auth/signup' : '/api/auth/login',
+            body,
+          );
           if (form.isConnected) closeDialog();
-          await enterApi(organiser);
+          if (keep) {
+            user = organiser;
+            render();
+            toast('Account saved. Your RSVP link and responses are unchanged.');
+          } else await enterApi(organiser);
         } catch (err) {
           if (!form.isConnected) return fail(err);
           form.inert = false;
@@ -915,6 +927,13 @@ import { api, apiBase, ApiError, detect } from './api.js';
       ev.preventDefault();
       $('dlg-ok').click();
     };
+    if (keep) {
+      setMode(true);
+      $('au-login').parentElement.style.display = 'none';
+      heading.textContent = 'Keep this event';
+      $('auth-form').querySelector('p').textContent =
+        'Create a login with an unused email. All your events, answers and RSVP links stay in place.';
+    }
     $('au-email').focus();
   }
 
@@ -1182,6 +1201,23 @@ import { api, apiBase, ApiError, detect } from './api.js';
           break;
         case 'dl-csv':
           download(`${(e.name || 'event').replace(/[^\w]+/g, '-')}-meal-plan.csv`, toCSV(plan));
+          break;
+        case 'keep-demo':
+          signInDialog(true);
+          break;
+        case 'backup-rsvp':
+          fetchResponses(e.id)
+            .then(responses => {
+              const savedAt = new Date().toISOString();
+              const data = JSON.stringify({ eventId: e.id, event: e.name, savedAt, responses }, null, 2);
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+              a.download = 'private-rsvps-' + savedAt.replace(/[:.]/g, '-') + '.json';
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+              toast(`Exported ${responses.length} responses. Keep this file private.`);
+            })
+            .catch(fail);
           break;
         case 'sim':
           if (mode === 'api') {

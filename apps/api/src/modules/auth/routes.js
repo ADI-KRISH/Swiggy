@@ -1,6 +1,6 @@
 // @ts-check
 import { z } from 'zod';
-import { signup, login, me, createDemoSession } from './service.js';
+import { signup, keepDemo, login, me, createDemoSession } from './service.js';
 
 const email = z.string().trim().toLowerCase().email().max(120);
 const signupBody = z
@@ -20,6 +20,15 @@ export async function authRoutes(app) {
     app.startSession(reply, organiser);
     return reply.code(201).send({ organiser });
   });
+  app.post(
+    '/auth/keep-demo',
+    { ...limit, preHandler: app.authenticate, schema: { body: signupBody } },
+    async (req, reply) => {
+      const organiser = await keepDemo(app.ctx, req.user.sub, req.body);
+      app.startSession(reply, organiser);
+      return { organiser };
+    },
+  );
   app.post('/auth/login', { config: limit, schema: { body: loginBody } }, async (req, reply) => {
     const organiser = await login(app.ctx, req.body);
     app.startSession(reply, organiser);
