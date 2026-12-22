@@ -1,3 +1,4 @@
+import { noAllergiesOption, bindAllergyChoice } from './allergy-choice.js';
 // Public RSVP page for attendees: three questions, no login. Opened from apps/web/rsvp.html?t=<token>.
 import { api, detect, ApiError } from './api.js';
 
@@ -25,7 +26,7 @@ function form(info) {
             `<label><input type="radio" name="diet" value="${esc(d.id)}"${i === 0 ? ' checked' : ''}> ${esc(d.label)}</label>`,
         )
         .join('')}</div></fieldset>
-      <fieldset><legend>Any allergies?</legend><div class="radios">${info.allergens
+      <fieldset><legend>Any allergies?</legend><div class="radios">${noAllergiesOption}${info.allergens
         .map(a => `<label><input type="checkbox" name="allergy" value="${esc(a)}"> ${esc(a)}</label>`)
         .join('')}</div></fieldset>
       <label style="display:block;margin-top:10px">Other allergies (optional)<input type="text" name="otherAllergies" maxlength="120" placeholder="e.g. corn, mustard"></label><p class="hint">Separate with commas. The organiser must confirm these with the kitchen.</p>
@@ -39,6 +40,7 @@ function form(info) {
       <button class="btn" type="submit" style="width:100%;margin-top:14px">Send my answers</button>
     </form>`);
   const f = document.getElementById('f');
+  bindAllergyChoice(f);
   f.addEventListener('submit', async ev => {
     ev.preventDefault();
     const pick = name => [...f.querySelectorAll(`[name="${name}"]:checked`)].map(i => i.value);
@@ -46,6 +48,7 @@ function form(info) {
       name: f.elements.name.value.trim(),
       diet: pick('diet')[0],
       allergies: pick('allergy'),
+      noAllergies: f.elements.noAllergies.checked,
       otherAllergies: f.elements.otherAllergies.value,
       attend: Object.fromEntries(info.slots.map(s => [s.id, pick('slot').includes(s.id)])),
     };

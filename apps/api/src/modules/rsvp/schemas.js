@@ -11,10 +11,14 @@ export const answerBody = z
       .array(z.enum(/** @type {[string, ...string[]]} */ (ALLERGENS)))
       .max(ALLERGENS.length)
       .default([]),
+    noAllergies: z.boolean().optional(),
     otherAllergies: z.string().trim().max(120).optional(),
     attend: z.record(slotId, z.boolean()),
   })
-  .strict();
+  .strict()
+  .refine(a => !a.noAllergies || (!a.allergies.length && !a.otherAllergies?.trim()), {
+    message: 'Choose No allergies or list your allergies.',
+  });
 
 export const tokenParam = z.object({ token: z.string().min(16).max(64) }).strict();
 export const linkParams = z.object({ id: z.string().uuid(), linkId: z.string().uuid() }).strict();

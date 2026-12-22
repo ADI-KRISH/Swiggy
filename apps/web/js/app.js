@@ -1,3 +1,4 @@
+import { noAllergiesOption, bindAllergyChoice } from './allergy-choice.js';
 // Event Mode UI. All planning logic lives in @eventmode/engine; this file only reads the
 // form, keeps state and draws the four views.
 
@@ -346,7 +347,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
     const phone = `<form class="phone" id="rsvp-form"><h4>${esc(e.name || 'Event')}: food RSVP</h4><p class="hint">What attendees see when they open the RSVP link. Three questions, under a minute.</p>
       <label>Your name <input type="text" id="r-name" placeholder="Name"></label>
       <div><b style="font-size:14px">What do you eat?</b><div class="radios">${DIETS.map((d, i) => `<label><input type="radio" name="r-diet" value="${d.id}"${i === 0 ? ' checked' : ''}>${esc(d.label)}</label>`).join('')}</div></div>
-      <div><b style="font-size:14px">Any allergies?</b><div class="radios">${['peanut', 'gluten', 'dairy', 'egg'].map(a => `<label><input type="checkbox" name="r-al" value="${a}">${a}</label>`).join('')}</div><label style="display:block;margin-top:10px">Other allergies (optional)<input type="text" name="otherAllergies" maxlength="120" placeholder="e.g. corn, mustard"></label><p class="hint">Separate with commas. The organiser must confirm these with the kitchen.</p></div>
+      <div><b style="font-size:14px">Any allergies?</b><div class="radios">${noAllergiesOption}${['peanut', 'gluten', 'dairy', 'egg'].map(a => `<label><input type="checkbox" name="r-al" value="${a}">${a}</label>`).join('')}</div><label style="display:block;margin-top:10px">Other allergies (optional)<input type="text" name="otherAllergies" maxlength="120" placeholder="e.g. corn, mustard"></label><p class="hint">Separate with commas. The organiser must confirm these with the kitchen.</p></div>
       <div><b style="font-size:14px">Which meals will you be at?</b><div class="radios">${e.slots.map(s => `<label><input type="checkbox" name="r-slot" value="${s}" checked>${esc(slotLabel(s))}</label>`).join('')}</div></div>
       <button class="btn" type="submit" style="width:100%">Send my answers</button></form>`;
     const stats = agg
@@ -373,7 +374,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
       ? `<div class="card"><h3 style="margin-bottom:8px">Latest answers</h3><table class="stack"><thead><tr><th>Name</th><th>Food</th><th>Allergies</th><th>Meals</th></tr></thead><tbody>${recent
           .map(
             r =>
-              `<tr><td>${esc(r.name)}${r.simulated ? ' <span class="badge">sample</span>' : ''}</td><td>${esc(dietLabel(r.diet))}</td><td>${esc(r.allergies.join(', ') || '–')}</td><td>${esc(
+              `<tr><td>${esc(r.name)}${r.simulated ? ' <span class="badge">sample</span>' : ''}</td><td>${esc(dietLabel(r.diet))}</td><td>${esc(r.noAllergies ? 'No allergies' : r.allergies.join(', ') || 'Not answered')}</td><td>${esc(
                 e.slots
                   .filter(s => r.attend?.[s])
                   .map(slotLabel)
@@ -996,6 +997,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
 
   // ---------- events ----------
   function bind() {
+    bindAllergyChoice(document);
     animateExamples($('brief'));
     bindMap($('view'));
     if (window.qrcode)
@@ -1350,6 +1352,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
             name: f.querySelector('#r-name').value.trim() || 'Guest',
             diet: pick('r-diet')[0] || 'veg',
             allergies: pick('r-al'),
+            noAllergies: f.elements.noAllergies.checked,
             otherAllergies: f.elements.otherAllergies.value,
             attend: Object.fromEntries(state.event.slots.map(s => [s, pick('r-slot').includes(s)])),
           })
@@ -1365,6 +1368,7 @@ import { api, apiBase, ApiError, detect } from './api.js';
         id: `me-${Date.now()}`,
         name: f.querySelector('#r-name').value.trim() || 'Guest',
         diet: pick('r-diet')[0] || 'veg',
+        noAllergies: f.elements.noAllergies.checked,
         allergies: mergeAllergies(pick('r-al'), f.elements.otherAllergies.value),
         attend: Object.fromEntries(state.event.slots.map(s => [s, pick('r-slot').includes(s)])),
       });

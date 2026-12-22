@@ -17,7 +17,7 @@ function pass(d) {
   qr.make();
   const src = qr.createDataURL(7, 28);
   board.innerHTML = `<div class="public-banner"><small>${date(d.date)}</small><h2>${esc(d.event)}</h2><p>${esc(d.name)} · Guest #${d.number}</p></div>
-<div class="card stub"><div class="pass-body"><h3>${esc(d.pickup || 'Collection point pending')}</h3><p class="hint">${esc(d.diet)} · ${d.allergies.length ? 'Allergies: ' + esc(d.allergies.join(', ')) : 'No allergies listed'}</p>
+<div class="card stub"><div class="pass-body"><h3>${esc(d.pickup || 'Collection point pending')}</h3><p class="hint">${esc(d.diet)} · ${d.allergies.length ? 'Allergies: ' + esc(d.allergies.join(', ')) : d.noAllergies ? 'No allergies' : 'Allergies not answered'}</p>
 ${d.slots.map(s => `<div class="lineup"><b>${esc(s.label)}</b><span>${esc(s.time)}</span><strong class="status">${s.collected ? 'Collected' : d.status === 'draft' || d.status === 'planned' ? 'Reserved' : 'Scheduled'}</strong></div>`).join('') || '<p>No meals selected. Contact your organiser.</p>'}</div>
 <div class="tear"><img src="${src}" alt="Your collection QR"><h3>Show this code at pickup</h3><p class="hint">One scan per meal. Bookmark this page to see updates.</p><a class="btn" download="meal-pass-${d.number}.gif" href="${src}">Save QR</a><button class="btn ghost" id="print">Print pass</button></div></div>`;
   $('print').onclick = () => window.print();

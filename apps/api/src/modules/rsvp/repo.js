@@ -4,6 +4,7 @@ const toResponse = r => ({
   name: r.name,
   diet: r.diet,
   allergies: r.allergies,
+  noAllergies: r.no_allergies,
   attend: r.attend,
   simulated: r.simulated,
   createdAt: r.created_at.toISOString(),
@@ -35,8 +36,8 @@ export async function findLinkByToken(q, token) {
 }
 
 export async function insertResponse(q, eventId, a, simulated = false) {
-  const [r] = await q`INSERT INTO responses (event_id, name, diet, allergies, attend, simulated)
-    VALUES (${eventId}, ${a.name}, ${a.diet}, ${a.allergies}, ${q.json(a.attend)}, ${simulated}) RETURNING *`;
+  const [r] = await q`INSERT INTO responses (event_id, name, diet, allergies, no_allergies, attend, simulated)
+    VALUES (${eventId}, ${a.name}, ${a.diet}, ${a.allergies}, ${a.noAllergies ?? false}, ${q.json(a.attend)}, ${simulated}) RETURNING *`;
   return toResponse(r);
 }
 export async function insertMany(q, eventId, list) {

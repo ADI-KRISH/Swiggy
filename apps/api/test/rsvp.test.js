@@ -140,6 +140,22 @@ test('custom allergies are recorded once and flagged for manual review outside t
   );
 });
 
+test('explicit no allergies is distinct from skipping and rejects conflicting answers', async () => {
+  const event = await t.preset(c, 'fest');
+  const base = `/api/events/${event.id}`;
+  const invite = await t.call('POST', base + '/rsvp-links', { cookie: c });
+  const send = over => t.call('POST', `/api/rsvp/${invite.body.token}`, { body: answer({ allergies: [], ...over }) });
+  assert.equal((await send({ noAllergies: true, allergies: ['egg'] })).status, 400);
+  assert.equal((await send({ noAllergies: true, otherAllergies: 'corn' })).status, 400);
+  assert.equal((await send({ noAllergies: true, name: 'Confirmed' })).status, 201);
+  assert.equal((await send({ name: 'Skipped' })).status, 201);
+  const list = await t.call('GET', base + '/responses', { cookie: c });
+  assert.deepEqual(Object.fromEntries(list.body.responses.map(r => [r.name, r.noAllergies])), {
+    Confirmed: true,
+    Skipped: false,
+  });
+});
+
 test('the public answer endpoint is rate limited per link', async () => {
   const limited = await createTestApp({ RATE_RSVP_MAX: '3' });
   try {

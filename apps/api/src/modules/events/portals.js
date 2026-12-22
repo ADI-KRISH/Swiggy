@@ -97,7 +97,7 @@ on conflict(event_id,restaurant_id) do update set token=gen_random_uuid() return
     reply.header('Cache-Control', 'no-store');
     const [row] =
       await sql`select e.name as event,to_char(e.event_date,'YYYY-MM-DD') as date,e.pickup_point as pickup,e.slots,e.slot_times,e.status,
-r.name,r.diet,r.allergies,r.attend,t.guest_no as number,op.data->'passes'->>(t.guest_no::text) as code,
+r.name,r.diet,r.allergies,r.no_allergies as "noAllergies",r.attend,t.guest_no as number,op.data->'passes'->>(t.guest_no::text) as code,
 op.data->'meals' as meals from guest_tickets t join responses r on r.id=t.response_id join events e on e.id=r.event_id join event_operations op on op.event_id=e.id
 where t.ticket=${key(req)} and t.guest_no<=e.headcount and e.status!='cancelled'`;
     if (!row) throw notFound('Pass unavailable. Contact your organiser.');
