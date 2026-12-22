@@ -11,6 +11,7 @@ export const answerBody = z
       .array(z.enum(/** @type {[string, ...string[]]} */ (ALLERGENS)))
       .max(ALLERGENS.length)
       .default([]),
+    otherAllergies: z.string().trim().max(120).optional(),
     attend: z.record(slotId, z.boolean()),
   })
   .strict();

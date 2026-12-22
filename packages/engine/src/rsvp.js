@@ -1,7 +1,12 @@
 // RSVP / preference collection. Attendees answer three questions (diet, allergies,
 // which meals they will attend); the organiser's plan updates from the answers.
 
-import { SLOT_DEFS } from '../data/presets.js';
+import { ALLERGENS, SLOT_DEFS } from '../data/presets.js';
+
+export function mergeAllergies(selected, other = '') {
+  const names = other.split(',').map(name => name.trim().toLowerCase().replace(/\s+/g, ' '));
+  return [...new Set([...selected, ...names.filter(Boolean)])];
+}
 
 // Small seeded random generator so simulated responses are repeatable.
 export function rng(seed = 1) {
@@ -70,8 +75,8 @@ export function aggregate(responses, slots) {
   const n = responses.length;
   if (!n) return null;
   const counts = { veg: 0, nonveg: 0, jain: 0, vegan: 0 };
-  const allergy = {};
-  const dietOf = {};
+  const allergy = Object.create(null);
+  const dietOf = Object.create(null);
   for (const x of responses) {
     counts[x.diet] = (counts[x.diet] || 0) + 1;
     for (const a of x.allergies) {
@@ -117,6 +122,8 @@ export function applyResponses(event, responses) {
     diet: agg.diet,
     slotTurnout: agg.slotTurnout,
     turnoutPct: Math.max(1, turnoutPct),
-    allergies: agg.allergies.map(a => ({ ...a, count: Math.round(a.count * scale) })),
+    allergies: agg.allergies
+      .filter(a => ALLERGENS.includes(a.allergen))
+      .map(a => ({ ...a, count: Math.round(a.count * scale) })),
   };
 }

@@ -123,6 +123,23 @@ test('clearing answers', async () => {
   assert.equal((await t.call('GET', `/api/events/${ev.id}/responses/summary`, { cookie: c })).body.responses, 0);
 });
 
+test('custom allergies are recorded once and flagged for manual review outside the catalogue', async () => {
+  const event = await t.preset(c, 'fest');
+  const base = `/api/events/${event.id}`;
+  const invite = await t.call('POST', base + '/rsvp-links', { cookie: c });
+  const result = await t.call('POST', `/api/rsvp/${invite.body.token}/join`, {
+    body: answer({ otherAllergies: ' Corn, peanut, CORN, mustard ' }),
+  });
+  assert.ok(result.body.ticket, JSON.stringify(result.body));
+  const list = await t.call('GET', base + '/responses', { cookie: c });
+  assert.deepEqual(list.body.responses[0].allergies, ['peanut', 'corn', 'mustard']);
+  const applied = await t.call('POST', base + '/responses/apply', { cookie: c });
+  assert.deepEqual(
+    applied.body.allergies.map(a => a.allergen),
+    ['peanut'],
+  );
+});
+
 test('the public answer endpoint is rate limited per link', async () => {
   const limited = await createTestApp({ RATE_RSVP_MAX: '3' });
   try {

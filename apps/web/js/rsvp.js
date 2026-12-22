@@ -28,6 +28,7 @@ function form(info) {
       <fieldset><legend>Any allergies?</legend><div class="radios">${info.allergens
         .map(a => `<label><input type="checkbox" name="allergy" value="${esc(a)}"> ${esc(a)}</label>`)
         .join('')}</div></fieldset>
+      <label style="display:block;margin-top:10px">Other allergies (optional)<input type="text" name="otherAllergies" maxlength="120" placeholder="e.g. corn, mustard"></label><p class="hint">Separate with commas. The organiser must confirm these with the kitchen.</p>
       <fieldset><legend>Which meals will you be at?</legend><div class="radios">${info.slots
         .map(
           s =>
@@ -45,6 +46,7 @@ function form(info) {
       name: f.elements.name.value.trim(),
       diet: pick('diet')[0],
       allergies: pick('allergy'),
+      otherAllergies: f.elements.otherAllergies.value,
       attend: Object.fromEntries(info.slots.map(s => [s.id, pick('slot').includes(s.id)])),
     };
     f.querySelector('button').disabled = true;

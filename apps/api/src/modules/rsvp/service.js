@@ -1,6 +1,14 @@
 // @ts-check
 import { randomBytes } from 'node:crypto';
-import { aggregate, applyResponses, simulateResponses, SLOT_DEFS, DIETS, ALLERGENS } from '@eventmode/engine';
+import {
+  mergeAllergies,
+  aggregate,
+  applyResponses,
+  simulateResponses,
+  SLOT_DEFS,
+  DIETS,
+  ALLERGENS,
+} from '@eventmode/engine';
 import { conflict, invalid, notFound } from '../../errors.js';
 import { assertEditable, getOwned } from '../events/service.js';
 import * as events from '../events/repo.js';
@@ -61,6 +69,7 @@ export async function submitAnswer({ sql, now }, token, answer, withResponse = f
   if ((await repo.countResponses(sql, e.id)) >= MAX_RESPONSES) throw conflict('This event is not taking more answers');
   const response = await repo.insertResponse(sql, e.id, {
     ...answer,
+    allergies: mergeAllergies(answer.allergies, answer.otherAllergies),
     attend: Object.fromEntries(e.slots.map(s => [s, answer.attend[s] === true])),
   });
   return withResponse ? response : { ok: true };
