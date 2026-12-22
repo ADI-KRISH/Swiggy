@@ -7,9 +7,11 @@ before(async () => (t = await createTestApp()));
 after(() => t.close());
 
 test('health reports the database', async () => {
-  const r = await t.call('GET', '/health');
-  assert.equal(r.status, 200);
-  assert.deepEqual({ ok: r.body.ok, db: r.body.db }, { ok: true, db: true });
+  for (const path of ['/health', '/api/health']) {
+    const r = await t.call('GET', path);
+    assert.equal(r.status, 200);
+    assert.deepEqual({ ok: r.body.ok, db: r.body.db }, { ok: true, db: true });
+  }
 });
 
 test('unknown routes use the error shape', async () => {

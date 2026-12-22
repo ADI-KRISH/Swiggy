@@ -23,7 +23,7 @@ async function withTimeout(url, ms = 2500, opts = {}) {
   }
 }
 
-/** Finds a reachable API. Returns true when one answers /health with ok. */
+/** Finds a reachable API. Returns true when one answers /api/health with ok. */
 export async function detect() {
   const injected = globalThis.EVENT_MODE_API; // tests and custom deployments can set this; false means "stay offline"
   if (injected === false || new URLSearchParams(globalThis.location?.search || '').has('offline')) return false;
@@ -34,7 +34,7 @@ export async function detect() {
   }
   for (const c of candidates) {
     try {
-      const r = await withTimeout(`${c}/health`);
+      const r = await withTimeout(`${c}/api/health`);
       if (r.ok && (await r.json()).ok) {
         base = c;
         return true;
