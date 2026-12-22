@@ -157,9 +157,27 @@ one hour and are discarded on disconnect, logout or restart. Disconnect clears l
 
 Select **Load saved addresses**, choose a delivery address, search a restaurant or cuisine, then open a menu.
 The only supported tools are get_addresses, search_restaurants and get_restaurant_menu. The sample server
-uses the same MCP client with an in-memory transport and the sample kitchens. Confirm the rupee unit price
-for live dishes before comparing with planned servings. Prices exclude fees, taxes and discounts. Menu data
-does not establish bulk capacity or allergy handling. This comparison never changes a cart, order or plan.
+uses the same MCP client with an in-memory transport and the sample kitchens. The unit price starts as
+Swiggy's listed price, which we treat as rupees, and you can edit it. Dishes with options show a starting
+price and leave the box empty, because the option changes the price. The comparison is against the plan's
+average cost per serving. Swiggy lists at most 10 dishes per category, and the page says when a category was
+cut short. Prices exclude fees, taxes and discounts. Menu data does not establish bulk capacity or allergy
+handling. This comparison never changes a cart, order or plan.
+
+**What the integration does and does not do**
+
+- It reads addresses, restaurants and menus for the signed-in organiser, and nothing else. Any other tool name
+  is rejected by the server.
+- It never touches a cart, places an order or takes payment. Event Mode's own orders, payments and deliveries
+  are simulated.
+- Swiggy data is not stored in the database. Responses are cut down to the fields shown on screen (names,
+  areas, ratings, dish names, prices, availability), so phone numbers and other address details are dropped.
+- The access token stays in server memory and is never sent to the browser.
+
+**Live sign-in works on a locally run copy only.** Swiggy allows `http://localhost` for development and keeps an
+exact-match allowlist of production redirect addresses. The hosted demo's address has not been approved, so
+the hosted site shows the sample menus and explains why. Applying for approval does not change the code: once
+Swiggy allowlists the callback, set `SWIGGY_ORIGIN` to the hosted origin.
 
 </details>
 
