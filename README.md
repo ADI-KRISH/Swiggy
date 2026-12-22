@@ -228,6 +228,9 @@ The test suite resets that database's public schema. Always use a dedicated test
 <details>
 <summary><strong>Automatic releases (off by default)</strong></summary>
 
+By default `render.yaml` uses Render's own auto-deploy: every push to main redeploys the service, whether or not
+the tests passed. The gated workflow below is the stricter alternative.
+
 [The release workflow](.github/workflows/release.yml) checks pull requests, pushes to main and manual runs
 after it is pushed to GitHub. It runs lint, application tests, an image build and two release checks
 with a container replacement in between. Only a successful push to main can trigger deployment.
@@ -236,7 +239,8 @@ When ready to publish, configure the following.
 
 1. Provision a dedicated hosted PostgreSQL database. Create a Render Blueprint from [render.yaml](render.yaml)
    and supply DATABASE_URL. Render generates JWT_SECRET. Creating the service can publish the initial release.
-2. Keep Render auto-deploys off. Set the GitHub production environment secret RENDER_DEPLOY_HOOK
+2. Turn Render's own auto-deploy off (`autoDeployTrigger: 'off'` in render.yaml), so only tested commits deploy.
+   Set the GitHub production environment secret RENDER_DEPLOY_HOOK
    to the service's [private deploy hook](https://render.com/docs/deploy-hooks). Set the repository variable
    RENDER_SERVICE_URL to the HTTPS origin of that service.
 3. Set the repository variable ENABLE_RENDER_DEPLOY to true. After checks pass on the next main push,
