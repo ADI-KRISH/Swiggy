@@ -19,7 +19,7 @@ export const ALLERGENS = ['peanut', 'dairy', 'gluten', 'egg', 'fish', 'soy', 'se
 export const PRESETS = {
   fest: {
     label: 'College fest day (800)',
-    name: 'Vidyut tech fest, day 1',
+    name: 'Tech fest, day 1',
     type: 'Fest',
     headcount: 800,
     turnoutPct: 85,
